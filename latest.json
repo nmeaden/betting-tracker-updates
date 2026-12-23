@@ -1,5 +1,5 @@
 {
-  "version": "0.1.2",
-  "file": "betting-tracker-0.1.2.apk",
-  "notes": "App updates no longer need a GitHub token."
+  "version": "0.2",
+  "file": "betting-tracker-0.2.apk",
+  "notes": "Fills in the bet from a Sky Bet slip photo. Odds are now decimal, like your slips."
 }
