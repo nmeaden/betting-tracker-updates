@@ -1,5 +1,5 @@
 {
-  "version": "0.2",
-  "file": "betting-tracker-0.2.apk",
-  "notes": "Fills in the bet from a Sky Bet slip photo. Odds are now decimal, like your slips."
+  "version": "0.2.1",
+  "file": "betting-tracker-0.2.1.apk",
+  "notes": "Fixes the crash when adding a slip photo."
 }
