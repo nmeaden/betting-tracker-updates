@@ -1,0 +1,18 @@
+{
+  "picks": [
+    {
+      "date": "2026-12-24",
+      "note": "No bet recommended. It's a thin day for sport, and cup favourites may rest players. The next pick is for Boxing Day.",
+      "legs": []
+    },
+    {
+      "date": "2026-12-26",
+      "note": "Early pick, about a 1 in 5 chance of all three winning. Team news will be checked again on the day. Odds aren't Sky Bet's, so check your slip.",
+      "legs": [
+        {"sport": "Football", "event": "Huddersfield v Blackpool", "market": "Match result", "selection": "Huddersfield", "odds": "1.35", "start": "3 PM", "chance": 65, "why": "Huddersfield have lost one of ten home league games, and Blackpool have won one of nine away. The risk is a short price."},
+        {"sport": "Football", "event": "QPR v Bristol City", "market": "Match result", "selection": "QPR", "odds": "1.67", "start": "3 PM", "chance": 58, "why": "Bristol City have no permanent manager and have lost five in a row. The risk is that several QPR players are out."},
+        {"sport": "Football", "event": "Oxford United v Plymouth", "market": "Match result", "selection": "Oxford United", "odds": "1.91", "start": "3 PM", "chance": 57, "why": "Oxford are unbeaten in ten home league games. The risk is their record against Plymouth, with three defeats in the last five meetings."}
+      ]
+    }
+  ]
+}
