@@ -1,5 +1,5 @@
 {
-  "version": "0.3",
-  "file": "betting-tracker-0.3.apk",
-  "notes": "Reads open slips better, spots darts, warns when the odds do not add up, and keeps the report short until you have five results."
+  "version": "0.3.1",
+  "file": "betting-tracker-0.3.1.apk",
+  "notes": "Smaller app. Slip photos are shrunk when saved, and old update downloads are cleared out."
 }
