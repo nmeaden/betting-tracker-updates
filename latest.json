@@ -1,5 +1,5 @@
 {
-  "version": "0.3.1",
-  "file": "betting-tracker-0.3.1.apk",
-  "notes": "Smaller app. Slip photos are shrunk when saved, and old update downloads are cleared out."
+  "version": "0.4",
+  "file": "betting-tracker-0.4.apk",
+  "notes": "Reads bet365 slips from photos, and the app is about half its first size."
 }
