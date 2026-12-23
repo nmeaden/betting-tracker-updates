@@ -1,5 +1,5 @@
 {
-  "version": "0.4",
-  "file": "betting-tracker-0.4.apk",
-  "notes": "Reads bet365 slips from photos, and the app is about half its first size."
+  "version": "0.5",
+  "file": "betting-tracker-0.5.apk",
+  "notes": "The new Pitch look, with sports objects drifting in the background. You can stop the movement from the menu."
 }
