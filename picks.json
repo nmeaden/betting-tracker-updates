@@ -1,11 +1,6 @@
 {
   "picks": [
     {
-      "date": "2026-12-24",
-      "note": "No bet recommended. It's a thin day for sport, and cup favourites may rest players. The next pick is for Christmas Day.",
-      "legs": []
-    },
-    {
       "date": "2026-12-25",
       "note": "About a 3 in 10 chance of all three winning. Overtime counts, so choose the money line market. Odds aren't Sky Bet's, so check your slip. Place it before 5 PM.",
       "legs": [
@@ -16,7 +11,7 @@
           "selection": "San Antonio Spurs",
           "odds": "1.57",
           "start": "5 PM",
-          "chance": 63,
+          "chance": 62,
           "why": "The Spurs have the best record in the NBA and are 14-2 away. The Knicks have lost three in a row. The risk is that Fox and Keldon Johnson are out for the Spurs."
         },
         {
@@ -26,8 +21,8 @@
           "selection": "Boston Celtics",
           "odds": "1.43",
           "start": "7:30 PM",
-          "chance": 76,
-          "why": "Boston have won ten in a row and are 12-2 at home. Miami are missing Tyler Herro. The risk is Miami's scoring, the highest in the league."
+          "chance": 75,
+          "why": "Boston have won ten in a row and are 12-2 at home. The risk is that Miami are the league's top scorers and look close to full strength."
         },
         {
           "sport": "American football",
@@ -37,13 +32,13 @@
           "odds": "1.46",
           "start": "1:15 AM Sat",
           "chance": 64,
-          "why": "Seattle are at home, and the Rams are without receivers Puka Nacua and Davante Adams. The risk is that these are division rivals who know each other well."
+          "why": "Seattle are at home, and the Rams are without receivers Puka Nacua and Davante Adams. The risk is that Seattle are missing running back Zach Charbonnet, and these are division rivals."
         }
       ]
     },
     {
       "date": "2026-12-26",
-      "note": "Early pick, about a 1 in 5 chance of all three winning. Team news will be checked again on the day. Odds aren't Sky Bet's, so check your slip.",
+      "note": "About a 1 in 5 chance of all three winning. Line-ups are out at about 2 PM. Odds aren't Sky Bet's, so check your slip. Place it before 3 PM.",
       "legs": [
         {
           "sport": "Football",
@@ -52,8 +47,8 @@
           "selection": "Huddersfield",
           "odds": "1.35",
           "start": "3 PM",
-          "chance": 65,
-          "why": "Huddersfield have lost one of ten home league games, and Blackpool have won one of nine away. The risk is a short price."
+          "chance": 64,
+          "why": "Huddersfield have lost one of ten home league games. Blackpool are second-bottom, and striker Dion Charles can't play against his parent club. The risk is Huddersfield's long injury list."
         },
         {
           "sport": "Football",
@@ -62,8 +57,8 @@
           "selection": "QPR",
           "odds": "1.67",
           "start": "3 PM",
-          "chance": 58,
-          "why": "Bristol City have no permanent manager and have lost five in a row. The risk is that several QPR players are out."
+          "chance": 57,
+          "why": "Bristol City have no permanent manager and have lost five in a row. The risk is that QPR have several players out and haven't beaten them at home in nine attempts."
         },
         {
           "sport": "Football",
