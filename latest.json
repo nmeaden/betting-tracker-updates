@@ -1,5 +1,5 @@
 {
-  "version": "0.8.1",
-  "file": "betting-tracker-0.8.1.apk",
-  "notes": "Reads Sky Bet BuildABet slips, and lets you save a bet with one price for the whole bet."
+  "version": "0.8.2",
+  "file": "betting-tracker-0.8.2.apk",
+  "notes": "Share a bet as a picture: open the bet and tap the share icon at the top."
 }
