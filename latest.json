@@ -1,5 +1,5 @@
 {
-  "version": "0.8.2",
-  "file": "betting-tracker-0.8.2.apk",
-  "notes": "Share a bet as a picture: open the bet and tap the share icon at the top."
+  "version": "0.8.3",
+  "file": "betting-tracker-0.8.3.apk",
+  "notes": "Checks for updates every time you open the app, and offers to install them."
 }
