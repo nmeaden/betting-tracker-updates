@@ -15,6 +15,16 @@
           "why": "The Spurs have the best record in the NBA and are 14-2 away. The Knicks have lost three in a row. The risk is that Fox and Keldon Johnson are out for the Spurs."
         },
         {
+          "sport": "American football",
+          "event": "Green Bay Packers at Chicago Bears",
+          "market": "Money line",
+          "selection": "Chicago Bears",
+          "odds": "1.54",
+          "start": "6 PM",
+          "chance": 64,
+          "why": "The Bears are 11-3 and at home, and Caleb Williams missed the heavy defeat to Green Bay in October. The risk is a big rivalry, and four Bears players are ruled out."
+        },
+        {
           "sport": "Basketball",
           "event": "Miami Heat at Boston Celtics",
           "market": "Money line",
@@ -23,16 +33,6 @@
           "start": "7:30 PM",
           "chance": 75,
           "why": "Boston have won ten in a row and are 12-2 at home. The risk is that Miami are the league's top scorers and look close to full strength."
-        },
-        {
-          "sport": "American football",
-          "event": "Los Angeles Rams at Seattle Seahawks",
-          "market": "Money line",
-          "selection": "Seattle Seahawks",
-          "odds": "1.46",
-          "start": "1:15 AM Sat",
-          "chance": 64,
-          "why": "Seattle are at home, and the Rams are without receivers Puka Nacua and Davante Adams. The risk is that Seattle are missing running back Zach Charbonnet, and these are division rivals."
         }
       ]
     },
