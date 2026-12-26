@@ -38,18 +38,8 @@
     },
     {
       "date": "2026-12-26",
-      "note": "Final pick, across three different markets. About a 27% chance of all three landing. Overtime counts in both US legs. Odds aren't Sky Bet's, so check your slip. If Treadwell isn't offered at 29.5 or higher, use Kirk Cousins over 241.5 passing yards (Vikings v Commanders, 1 AM Sun) instead. Place it before 3 PM.",
+      "note": "Final pick, the likeliest three that reach 3/1. About a 31% chance of all three landing. Overtime counts in all three. Odds aren't Sky Bet's. If your slip pays less than 3/1, swap the Mavericks for Kirk Cousins over 241.5 passing yards (Vikings v Commanders, 1 AM Sun). If Treadwell isn't offered at 29.5 or higher, use Cousins in his place. Place it before 9:30 PM.",
       "legs": [
-        {
-          "sport": "Football",
-          "event": "Cardiff v Millwall",
-          "market": "Total goals",
-          "selection": "Over 2.5 goals",
-          "odds": "1.44",
-          "start": "3 PM",
-          "chance": 65,
-          "why": "Cardiff's games average about 3.7 goals, and they're missing several defenders. The risk is that Millwall have drawn their last two 1-1 and striker Josh Coburn is out."
-        },
         {
           "sport": "American football",
           "event": "Cincinnati Bengals at Indianapolis Colts",
@@ -69,6 +59,16 @@
           "start": "1 AM Sun",
           "chance": 64,
           "why": "Dallas have won six of their last seven and are 5-1 since Kyrie Irving got hurt. Phoenix are without Dillon Brooks, and Collin Gillespie is a doubt. The risk is that Dallas are also missing P.J. Washington and Dereck Lively."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Memphis Grizzlies at LA Clippers",
+          "market": "Money line",
+          "selection": "Memphis Grizzlies",
+          "odds": "1.29",
+          "start": "3:30 AM Sun",
+          "chance": 75,
+          "why": "The Grizzlies are 12-3 away, and beat the Clippers by 18 in November. The Clippers have won 6 of 29 and are missing Darius Garland. The risk is that Memphis are without top scorer Ty Jerome."
         }
       ]
     }
