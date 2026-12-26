@@ -38,37 +38,37 @@
     },
     {
       "date": "2026-12-26",
-      "note": "Changed at 2:50 PM: Treadwell replaces Bradford v Stockport. About a 21% chance (1 in 5) of all three landing. Odds aren't Sky Bet's. Only place it if you get at least 1.75 on Treadwell at 29.5 or higher, 1.60 on the Mavericks and 1.75 on Cousins at 244.5 or lower. Overtime counts in all three legs. Place it before 9:30 PM.",
+      "note": "Changed this afternoon after a full recheck: the Nets replace the Mavericks. About a 27% chance (just over 1 in 4) of all three landing. The Nets price isn't Sky Bet's, so only take it at 1.60 or better. Overtime counts in all three legs. Place it before 9:30 PM.",
       "legs": [
         {
           "sport": "American football",
           "event": "Cincinnati Bengals at Indianapolis Colts",
           "market": "Player receiving yards",
           "selection": "Laquon Treadwell under 29.5",
-          "odds": "1.88",
+          "odds": "1.83",
           "start": "9:30 PM",
-          "chance": 58,
-          "why": "Treadwell averages about 23 receiving yards a game and had 12, 56 and 12 in his last three. The risk is that he now plays most passing downs, so one long catch could beat this."
+          "chance": 59,
+          "why": "Treadwell averages 23 receiving yards and has stayed under this line in 11 of 14 games. The Colts' quarterback has completed only about 4 in 10 longer throws. The risk is that he plays most snaps and Cincinnati give up a lot of long passes."
         },
         {
           "sport": "Basketball",
-          "event": "Phoenix Suns at Dallas Mavericks",
+          "event": "New Orleans Pelicans at Brooklyn Nets",
           "market": "Money line",
-          "selection": "Dallas Mavericks",
-          "odds": "1.65",
-          "start": "1 AM Sun",
-          "chance": 63,
-          "why": "Dallas have won six of their last seven and are 5-1 since Kyrie Irving got hurt. Phoenix are without Dillon Brooks, and Collin Gillespie is a doubt. The risk is that Dallas are also missing P.J. Washington and Dereck Lively."
+          "selection": "Brooklyn Nets to win",
+          "odds": "1.76",
+          "start": "11 PM",
+          "chance": 67,
+          "why": "The Nets are 9-7 without Traore, who is still out, and have beaten the Pelicans twice this season. New Orleans have lost nine of their last ten. The risk is that the Nets have won only 4 of 15 at home."
         },
         {
           "sport": "American football",
           "event": "Washington Commanders at Minnesota Vikings",
           "market": "Player passing yards",
-          "selection": "Kirk Cousins over 241.5",
-          "odds": "1.88",
+          "selection": "Kirk Cousins 225+",
+          "odds": "1.50",
           "start": "1 AM Sun",
-          "chance": 58,
-          "why": "Cousins averages 259 passing yards and has beaten this line in 10 of 15 games. Washington have the second-worst pass defence. The risk is that Minnesota lead early and stop throwing."
+          "chance": 69,
+          "why": "Cousins has reached 225 yards in 11 of 15 games, and in his last three. Washington have the lowest sack rate in the league. The risk is that Minnesota lead early and run the ball. This leg only just beats its price."
         }
       ]
     }
