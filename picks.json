@@ -38,7 +38,7 @@
     },
     {
       "date": "2026-12-26",
-      "note": "About a 1 in 5 chance of all three winning. Line-ups are out at about 2 PM. Odds aren't Sky Bet's, so check your slip. Place it before 3 PM.",
+      "note": "About a 1 in 5 chance of all three winning, which is slightly poor value at these odds, so skipping it is fine. Line-ups are out at about 2 PM. Odds aren't Sky Bet's, so check your slip. Place it before 3 PM.",
       "legs": [
         {
           "sport": "Football",
@@ -47,8 +47,8 @@
           "selection": "Huddersfield",
           "odds": "1.35",
           "start": "3 PM",
-          "chance": 64,
-          "why": "Huddersfield have lost one of ten home league games. Blackpool are second-bottom, and striker Dion Charles can't play against his parent club. The risk is Huddersfield's long injury list."
+          "chance": 66,
+          "why": "Huddersfield are missing defenders Balker and Bronkhorst and midfielder Collins, but 13-goal Joe Taylor is expected to start. Blackpool are worse off: their manager says he has 13 fit players, and striker Dion Charles can't play against his parent club."
         },
         {
           "sport": "Football",
@@ -57,8 +57,8 @@
           "selection": "QPR",
           "odds": "1.67",
           "start": "3 PM",
-          "chance": 57,
-          "why": "Bristol City have no permanent manager and have lost five in a row. The risk is that QPR have several players out and haven't beaten them at home in nine attempts."
+          "chance": 58,
+          "why": "QPR have six out, including captain Jimmy Dunne, which leaves two senior centre-backs. Bristol City are missing joint top scorer Scott Twine, have no permanent manager and have let in 13 goals in four games."
         },
         {
           "sport": "Football",
@@ -67,8 +67,8 @@
           "selection": "Oxford United",
           "odds": "1.91",
           "start": "3 PM",
-          "chance": 57,
-          "why": "Oxford are unbeaten in ten home league games, and Plymouth have no permanent manager. The risk is that Cameron Brannagan is suspended for Oxford."
+          "chance": 54,
+          "why": "Captain Cameron Brannagan is suspended and top scorer Mark Harris has a knock. Plymouth are missing at least eight, including several defenders. Oxford are unbeaten in ten at home."
         }
       ]
     }
