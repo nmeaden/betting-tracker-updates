@@ -1,5 +1,5 @@
 {
-  "version": "0.8.3",
-  "file": "betting-tracker-0.8.3.apk",
-  "notes": "Checks for updates every time you open the app, and offers to install them."
+  "version": "0.8.4",
+  "file": "betting-tracker-0.8.4.apk",
+  "notes": "Say how sure you are of each bet, and see how good your instincts are in the Report tab. Older bets can be rated too. Update all your devices together, because one still on an older version stops syncing once a bet is rated."
 }
