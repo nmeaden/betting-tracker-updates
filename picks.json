@@ -38,18 +38,8 @@
     },
     {
       "date": "2026-12-26",
-      "note": "Changed this morning to a goals treble. About a 23% chance of all three landing. Line-ups are out at about 2 PM. Odds aren't Sky Bet's, so check your slip. Place it before 3 PM.",
+      "note": "Final pick, across three different markets. About a 1 in 4 chance of all three landing. Overtime counts in both US legs. Odds aren't Sky Bet's, so check your slip. If the Cousins line is above 244.5, use QPR to win instead. Place it before 3 PM.",
       "legs": [
-        {
-          "sport": "Football",
-          "event": "Bolton v Burnley",
-          "market": "Total goals",
-          "selection": "Over 2.5 goals",
-          "odds": "1.62",
-          "start": "3 PM",
-          "chance": 62,
-          "why": "Burnley let in the most goals in the division, and 68% of Bolton's games have gone over 2.5. The risk is that Bolton's top scorer Sam Dalby is a doubt and Burnley have several out."
-        },
         {
           "sport": "Football",
           "event": "Cardiff v Millwall",
@@ -61,14 +51,24 @@
           "why": "Cardiff's games average about 3.7 goals, and they're missing several defenders. The risk is that Millwall have drawn their last two 1-1 and striker Josh Coburn is out."
         },
         {
-          "sport": "Football",
-          "event": "Bradford City v Stockport",
-          "market": "Total goals",
-          "selection": "Under 2.5 goals",
-          "odds": "1.95",
-          "start": "3 PM",
-          "chance": 58,
-          "why": "Bradford have the best defence in League One with 11 clean sheets in 19, and three attacking players are out. The risk is that Stockport are among the top scorers."
+          "sport": "Basketball",
+          "event": "Phoenix Suns at Dallas Mavericks",
+          "market": "Money line",
+          "selection": "Dallas Mavericks",
+          "odds": "1.65",
+          "start": "1 AM Sun",
+          "chance": 64,
+          "why": "Dallas have won six of their last seven and are 5-1 since Kyrie Irving got hurt. Phoenix are without Dillon Brooks and Collin Gillespie. The risk is that Dallas are also missing P.J. Washington and Dereck Lively."
+        },
+        {
+          "sport": "American football",
+          "event": "Washington Commanders at Minnesota Vikings",
+          "market": "Player passing yards",
+          "selection": "Kirk Cousins over 241.5",
+          "odds": "1.88",
+          "start": "1 AM Sun",
+          "chance": 60,
+          "why": "Cousins averages 259 passing yards and has beaten this line in 10 of 15 games. Washington have the second-worst pass defence. The risk is that Minnesota lead early and stop throwing."
         }
       ]
     }
