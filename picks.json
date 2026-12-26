@@ -38,17 +38,27 @@
     },
     {
       "date": "2026-12-26",
-      "note": "ON HOLD: not final, so don't place this yet. Every game left today is still being checked, and the picks may change.",
+      "note": "Final pick after checking all 17 games still to start. The first game is at 6 PM. Prices are not from Sky Bet, so skip a leg if it pays much less.",
       "legs": [
         {
-          "sport": "American football",
-          "event": "Cincinnati Bengals at Indianapolis Colts",
-          "market": "Player receiving yards",
-          "selection": "Laquon Treadwell under 29.5",
-          "odds": "1.83",
-          "start": "9:30 PM",
-          "chance": 59,
-          "why": "Treadwell averages 23 receiving yards and has stayed under this line in 10 of 14 games. The Colts' quarterback has completed only about 4 in 10 longer throws. The risk is that he plays most snaps and Cincinnati give up a lot of long passes."
+          "sport": "Basketball",
+          "event": "Portland Trail Blazers at Washington Wizards",
+          "market": "Player points",
+          "selection": "Toumani Camara over 13.5",
+          "odds": "1.91",
+          "start": "6 PM",
+          "chance": 67,
+          "why": "Camara has gone over this line in 7 of his last 10 games and is playing about 37 minutes. Lillard and Sharpe are out for Portland. The risk is that he has only gone over it in half his games this season."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Indiana Pacers at Utah Jazz",
+          "market": "Player points",
+          "selection": "Andrew Nembhard under 14.5",
+          "odds": "1.87",
+          "start": "10 PM",
+          "chance": 66,
+          "why": "Nembhard has stayed under this line in 11 of his last 12 games. The risk is that Haliburton is out for Indiana, which gives Nembhard more of the ball, and Utah concede a lot of points. The price is an estimate."
         },
         {
           "sport": "Basketball",
@@ -59,16 +69,6 @@
           "start": "11 PM",
           "chance": 67,
           "why": "The Nets are 9-7 without Traore, who is still out, and have beaten the Pelicans twice this season. New Orleans have lost nine of their last ten. The risk is that the Nets have won only 4 of 15 at home."
-        },
-        {
-          "sport": "American football",
-          "event": "Washington Commanders at Minnesota Vikings",
-          "market": "Player passing yards",
-          "selection": "Kirk Cousins 225+",
-          "odds": "1.50",
-          "start": "1 AM Sun",
-          "chance": 69,
-          "why": "Cousins has reached 225 yards in 11 of 15 games, and in his last three. Washington have the lowest sack rate in the league. The risk is that Minnesota lead early and run the ball. This leg only just beats its price."
         }
       ]
     }
