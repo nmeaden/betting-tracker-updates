@@ -38,37 +38,37 @@
     },
     {
       "date": "2026-12-26",
-      "note": "About a 1 in 5 chance of all three winning, which is slightly poor value at these odds, so skipping it is fine. Line-ups are out at about 2 PM. Odds aren't Sky Bet's, so check your slip. Place it before 3 PM.",
+      "note": "Changed this morning to a goals treble. About a 23% chance of all three landing. Line-ups are out at about 2 PM. Odds aren't Sky Bet's, so check your slip. Place it before 3 PM.",
       "legs": [
         {
           "sport": "Football",
-          "event": "Huddersfield v Blackpool",
-          "market": "Match result",
-          "selection": "Huddersfield",
-          "odds": "1.35",
+          "event": "Bolton v Burnley",
+          "market": "Total goals",
+          "selection": "Over 2.5 goals",
+          "odds": "1.62",
           "start": "3 PM",
-          "chance": 66,
-          "why": "Huddersfield are missing defenders Balker and Bronkhorst and midfielder Collins, but 13-goal Joe Taylor is expected to start. Blackpool are worse off: their manager says he has 13 fit players, and striker Dion Charles can't play against his parent club."
+          "chance": 62,
+          "why": "Burnley let in the most goals in the division, and 68% of Bolton's games have gone over 2.5. The risk is that Bolton's top scorer Sam Dalby is a doubt and Burnley have several out."
         },
         {
           "sport": "Football",
-          "event": "QPR v Bristol City",
-          "market": "Match result",
-          "selection": "QPR",
-          "odds": "1.67",
+          "event": "Cardiff v Millwall",
+          "market": "Total goals",
+          "selection": "Over 2.5 goals",
+          "odds": "1.44",
+          "start": "3 PM",
+          "chance": 65,
+          "why": "Cardiff's games average about 3.7 goals, and they're missing several defenders. The risk is that Millwall have drawn their last two 1-1 and striker Josh Coburn is out."
+        },
+        {
+          "sport": "Football",
+          "event": "Bradford City v Stockport",
+          "market": "Total goals",
+          "selection": "Under 2.5 goals",
+          "odds": "1.95",
           "start": "3 PM",
           "chance": 58,
-          "why": "QPR have six out, including captain Jimmy Dunne, which leaves two senior centre-backs. Bristol City are missing joint top scorer Scott Twine, have no permanent manager and have let in 13 goals in four games."
-        },
-        {
-          "sport": "Football",
-          "event": "Oxford United v Plymouth",
-          "market": "Match result",
-          "selection": "Oxford United",
-          "odds": "1.91",
-          "start": "3 PM",
-          "chance": 54,
-          "why": "Captain Cameron Brannagan is suspended and top scorer Mark Harris has a knock. Plymouth are missing at least eight, including several defenders. Oxford are unbeaten in ten at home."
+          "why": "Bradford have the best defence in League One with 11 clean sheets in 19, and three attacking players are out. The risk is that Stockport are among the top scorers."
         }
       ]
     }
