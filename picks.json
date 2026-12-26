@@ -38,7 +38,7 @@
     },
     {
       "date": "2026-12-26",
-      "note": "Final pick, across three different markets. About a 1 in 4 chance of all three landing. Overtime counts in both US legs. Odds aren't Sky Bet's, so check your slip. If the Cousins line is above 244.5, use QPR to win instead. Place it before 3 PM.",
+      "note": "Final pick, across three different markets. About a 27% chance of all three landing. Overtime counts in both US legs. Odds aren't Sky Bet's, so check your slip. If Treadwell isn't offered at 29.5 or higher, use Kirk Cousins over 241.5 passing yards (Vikings v Commanders, 1 AM Sun) instead. Place it before 3 PM.",
       "legs": [
         {
           "sport": "Football",
@@ -51,6 +51,16 @@
           "why": "Cardiff's games average about 3.7 goals, and they're missing several defenders. The risk is that Millwall have drawn their last two 1-1 and striker Josh Coburn is out."
         },
         {
+          "sport": "American football",
+          "event": "Cincinnati Bengals at Indianapolis Colts",
+          "market": "Player receiving yards",
+          "selection": "Laquon Treadwell under 29.5",
+          "odds": "1.88",
+          "start": "9:30 PM",
+          "chance": 65,
+          "why": "Treadwell has finished under 29.5 in 10 of 14 games and averages about 23 yards. The risk is that he's been used more lately, and one long catch could beat the line."
+        },
+        {
           "sport": "Basketball",
           "event": "Phoenix Suns at Dallas Mavericks",
           "market": "Money line",
@@ -59,16 +69,6 @@
           "start": "1 AM Sun",
           "chance": 64,
           "why": "Dallas have won six of their last seven and are 5-1 since Kyrie Irving got hurt. Phoenix are without Dillon Brooks, and Collin Gillespie is a doubt. The risk is that Dallas are also missing P.J. Washington and Dereck Lively."
-        },
-        {
-          "sport": "American football",
-          "event": "Washington Commanders at Minnesota Vikings",
-          "market": "Player passing yards",
-          "selection": "Kirk Cousins over 241.5",
-          "odds": "1.88",
-          "start": "1 AM Sun",
-          "chance": 60,
-          "why": "Cousins averages 259 passing yards and has beaten this line in 10 of 15 games. Washington have the second-worst pass defence. The risk is that Minnesota lead early and stop throwing."
         }
       ]
     }
