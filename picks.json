@@ -38,17 +38,17 @@
     },
     {
       "date": "2026-12-26",
-      "note": "Final pick: every leg's chance beats what its price needs. About a 21% chance (1 in 5) of all three landing. Odds aren't Sky Bet's. Only place it if you get at least 1.80 on Bradford, 1.60 on the Mavericks and 1.75 on Cousins at 244.5 or lower. Overtime counts in both US legs. Place it before 3 PM.",
+      "note": "Changed at 2:50 PM: Treadwell replaces Bradford v Stockport. About a 21% chance (1 in 5) of all three landing. Odds aren't Sky Bet's. Only place it if you get at least 1.75 on Treadwell at 29.5 or higher, 1.60 on the Mavericks and 1.75 on Cousins at 244.5 or lower. Overtime counts in all three legs. Place it before 9:30 PM.",
       "legs": [
         {
-          "sport": "Football",
-          "event": "Bradford City v Stockport",
-          "market": "Total goals",
-          "selection": "Under 2.5 goals",
-          "odds": "1.95",
-          "start": "3 PM",
-          "chance": 57,
-          "why": "Bradford have let in the fewest goals in League One, with 11 clean sheets in 19, and Pointon, Wright, Morgan and the suspended Sarcevic are out. The risk is that Stockport are the league's top scorers. This is the shakiest leg."
+          "sport": "American football",
+          "event": "Cincinnati Bengals at Indianapolis Colts",
+          "market": "Player receiving yards",
+          "selection": "Laquon Treadwell under 29.5",
+          "odds": "1.88",
+          "start": "9:30 PM",
+          "chance": 58,
+          "why": "Treadwell averages about 23 receiving yards a game and had 12, 56 and 12 in his last three. The risk is that he now plays most passing downs, so one long catch could beat this."
         },
         {
           "sport": "Basketball",
