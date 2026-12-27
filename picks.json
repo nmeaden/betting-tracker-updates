@@ -74,24 +74,14 @@
     },
     {
       "date": "2026-12-27",
-      "note": "Picked after checking all 45 matches. First leg starts at 12 PM. Prices are not from Sky Bet. Skip a leg below these prices: Hearts 1.50, Coventry 1.54, Pistons 1.57. Reserve: Cade Otton 25+ receiving yards at 1.72 or better.",
+      "note": "Updated 12:40 PM, as Hearts v Hibs has kicked off. Place it by 1:45 PM. Prices are not from Sky Bet. Skip a leg below these prices: Coventry 1.54, Pistons 1.57, Podziemski 1.55. Reserve: Cade Otton 25+ receiving yards at 1.72 or better.",
       "legs": [
-        {
-          "sport": "Football",
-          "event": "Hearts v Hibs",
-          "market": "Total goals",
-          "selection": "Over 2.5 goals",
-          "odds": "1.57",
-          "start": "12 PM",
-          "chance": 67,
-          "why": "All nine Hearts home league games had three goals or more, and 14 of Hibs' 18. Both sides are missing defenders. The risk is a tight derby: two of the last six finished 1-0."
-        },
         {
           "sport": "Football",
           "event": "Coventry v Chelsea",
           "market": "Total goals",
           "selection": "Over 2.5 goals",
-          "odds": "1.59",
+          "odds": "1.62",
           "start": "2 PM",
           "chance": 65,
           "why": "Coventry have conceded 34 in 16 and Chelsea 14 in seven away. Joao Pedro could return, and Chelsea score far more with him. The risk is that Coventry are short of strikers and don't score."
@@ -105,6 +95,16 @@
           "start": "Midnight",
           "chance": 64,
           "why": "Detroit are 9-6 without Cunningham and Duren, while Portland are 5-8 without Lillard and Sharpe. Both played last night. The risk is that Detroit are short of big men with Collins also out."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Minnesota Timberwolves at Golden State Warriors",
+          "market": "Player points",
+          "selection": "Brandin Podziemski 15+ points",
+          "odds": "1.78",
+          "start": "1:30 AM",
+          "chance": 65,
+          "why": "Podziemski has reached 15 in 21 of 29 games, with or without Curry playing. Butler, Porzingis, Moody and Melton are out. The risk is an off night: he had only 8 against Minnesota in October. The price is an estimate."
         }
       ]
     }
