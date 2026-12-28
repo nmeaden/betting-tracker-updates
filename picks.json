@@ -110,37 +110,37 @@
     },
     {
       "date": "2026-12-28",
-      "note": "Every price is a web estimate, so check yours. Place by 2:45 PM. First leg starts at 3 PM. Leave a leg out below: Halifax 1.55, Smith 1.44, Williamson 1.57.",
+      "note": "New version, replacing this morning's three. Every price is a web estimate, so check yours. First leg starts at 12:30 AM. Leave a leg out below: Shead 1.25, Harden 1.42, Gobert 1.50.",
       "legs": [
-        {
-          "sport": "Football",
-          "event": "Halifax v Scunthorpe",
-          "market": "Match result",
-          "selection": "Halifax to win",
-          "odds": "1.62",
-          "start": "3 PM",
-          "chance": 65,
-          "why": "Halifax have won 7 of 11 at home and their last four overall. Scunthorpe have lost 9 of 11 away and have a wing-back banned. The risk is that Halifax rest players two days after their last game."
-        },
-        {
-          "sport": "Darts",
-          "event": "Ross Smith v Niels Zonneveld",
-          "market": "Match result",
-          "selection": "Ross Smith to win",
-          "odds": "1.50",
-          "start": "7 PM",
-          "chance": 74,
-          "why": "Smith has averaged about 100 and 102 here, against about 93 for Zonneveld, and is reported to have won all six meetings. The risk is that he has never got past this round."
-        },
         {
           "sport": "Basketball",
           "event": "New Orleans Pelicans at Toronto Raptors",
-          "market": "Player points",
-          "selection": "Zion Williamson 20+ points",
-          "odds": "1.62",
+          "market": "Player assists",
+          "selection": "Jamal Shead 4+ assists",
+          "odds": "1.36",
           "start": "12:30 AM",
-          "chance": 65,
-          "why": "Williamson has reached 20 in 22 of 29 games and takes over seven free throws a game. Scottie Barnes is out for Toronto. The risk is a quiet night: he had 17 and 8 in two games before Christmas."
+          "chance": 83,
+          "why": "Shead has reached 4 assists in 27 of 31 games, and in all 11 without Scottie Barnes, who is out. The risk is his minutes: he had only 17 on Saturday."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Cleveland Cavaliers at Boston Celtics",
+          "market": "Player points",
+          "selection": "James Harden 15+ points",
+          "odds": "1.46",
+          "start": "1 AM",
+          "chance": 72,
+          "why": "Harden has reached 15 in 13 of his last 14 games. The risk is Boston's defence, the second game in two nights, or a heavy defeat that ends his night early."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Minnesota Timberwolves at Denver Nuggets",
+          "market": "Player rebounds",
+          "selection": "Rudy Gobert 10+ rebounds",
+          "odds": "1.54",
+          "start": "3:30 AM",
+          "chance": 68,
+          "why": "Gobert has reached 10 in his last five games and is playing about 37 minutes. The risk is foul trouble against Jokic. This is the thinnest of the three."
         }
       ]
     }
