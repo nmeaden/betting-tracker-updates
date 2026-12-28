@@ -110,7 +110,7 @@
     },
     {
       "date": "2026-12-28",
-      "note": "New version, replacing this morning's three. Every price is a web estimate, so check yours. First leg starts at 12:30 AM. Leave a leg out below: Shead 1.25, Harden 1.42, Gobert 1.50.",
+      "note": "Updated: Podziemski replaces Gobert. Every price is a web estimate, so check yours. First leg starts at 12:30 AM. Leave a leg out below: Shead 1.25, Harden 1.46, Podziemski 1.52.",
       "legs": [
         {
           "sport": "Basketball",
@@ -127,20 +127,20 @@
           "event": "Cleveland Cavaliers at Boston Celtics",
           "market": "Player points",
           "selection": "James Harden 15+ points",
-          "odds": "1.46",
+          "odds": "1.48",
           "start": "1 AM",
-          "chance": 72,
-          "why": "Harden has reached 15 in 13 of his last 14 games. The risk is Boston's defence, the second game in two nights, or a heavy defeat that ends his night early."
+          "chance": 69,
+          "why": "Harden has reached 15 in 13 of his last 14 games. The risk is Boston, who hold starting guards well below their usual scoring, and it's his second game in two nights."
         },
         {
           "sport": "Basketball",
-          "event": "Minnesota Timberwolves at Denver Nuggets",
-          "market": "Player rebounds",
-          "selection": "Rudy Gobert 10+ rebounds",
-          "odds": "1.54",
-          "start": "3:30 AM",
-          "chance": 68,
-          "why": "Gobert has reached 10 in his last five games and is playing about 37 minutes. The risk is foul trouble against Jokic. This is the thinnest of the three."
+          "event": "Golden State Warriors at Phoenix Suns",
+          "market": "Player points",
+          "selection": "Brandin Podziemski 15+ points",
+          "odds": "1.57",
+          "start": "2 AM",
+          "chance": 67,
+          "why": "Podziemski has reached 15 in 9 of 12 games without Curry, who is out. Phoenix let guards score more than usual and are missing Dillon Brooks. The risk is a heavy defeat, or another poor shooting night after his 12 on Sunday."
         }
       ]
     }
