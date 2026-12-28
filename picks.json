@@ -107,6 +107,42 @@
           "why": "Podziemski has reached 15 in 21 of 29 games, with or without Curry playing. Butler, Porzingis, Moody and Melton are out. The risk is an off night: he had only 8 against Minnesota in October."
         }
       ]
+    },
+    {
+      "date": "2026-12-28",
+      "note": "Every price is a web estimate, so check yours. Place by 2:45 PM. First leg starts at 3 PM. Leave a leg out below: Halifax 1.55, Smith 1.44, Williamson 1.57.",
+      "legs": [
+        {
+          "sport": "Football",
+          "event": "Halifax v Scunthorpe",
+          "market": "Match result",
+          "selection": "Halifax to win",
+          "odds": "1.62",
+          "start": "3 PM",
+          "chance": 65,
+          "why": "Halifax have won 7 of 11 at home and their last four overall. Scunthorpe have lost 9 of 11 away and have a wing-back banned. The risk is that Halifax rest players two days after their last game."
+        },
+        {
+          "sport": "Darts",
+          "event": "Ross Smith v Niels Zonneveld",
+          "market": "Match result",
+          "selection": "Ross Smith to win",
+          "odds": "1.50",
+          "start": "7 PM",
+          "chance": 74,
+          "why": "Smith has averaged about 100 and 102 here, against about 93 for Zonneveld, and is reported to have won all six meetings. The risk is that he has never got past this round."
+        },
+        {
+          "sport": "Basketball",
+          "event": "New Orleans Pelicans at Toronto Raptors",
+          "market": "Player points",
+          "selection": "Zion Williamson 20+ points",
+          "odds": "1.62",
+          "start": "12:30 AM",
+          "chance": 65,
+          "why": "Williamson has reached 20 in 22 of 29 games and takes over seven free throws a game. Scottie Barnes is out for Toronto. The risk is a quiet night: he had 17 and 8 in two games before Christmas."
+        }
+      ]
     }
   ]
 }
