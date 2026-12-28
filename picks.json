@@ -110,14 +110,14 @@
     },
     {
       "date": "2026-12-28",
-      "note": "Updated: Podziemski replaces Gobert. Every price is a web estimate, so check yours. First leg starts at 12:30 AM. Leave a leg out below: Shead 1.25, Harden 1.46, Podziemski 1.52.",
+      "note": "Podziemski replaces Gobert. Prices are from Sky Bet. First leg starts at 12:30 AM.",
       "legs": [
         {
           "sport": "Basketball",
           "event": "New Orleans Pelicans at Toronto Raptors",
           "market": "Player assists",
           "selection": "Jamal Shead 4+ assists",
-          "odds": "1.36",
+          "odds": "1.33",
           "start": "12:30 AM",
           "chance": 83,
           "why": "Shead has reached 4 assists in 27 of 31 games, and in all 11 without Scottie Barnes, who is out. The risk is his minutes: he had only 17 on Saturday."
@@ -127,7 +127,7 @@
           "event": "Cleveland Cavaliers at Boston Celtics",
           "market": "Player points",
           "selection": "James Harden 15+ points",
-          "odds": "1.48",
+          "odds": "1.50",
           "start": "1 AM",
           "chance": 69,
           "why": "Harden has reached 15 in 13 of his last 14 games. The risk is Boston, who hold starting guards well below their usual scoring, and it's his second game in two nights."
@@ -137,7 +137,7 @@
           "event": "Golden State Warriors at Phoenix Suns",
           "market": "Player points",
           "selection": "Brandin Podziemski 15+ points",
-          "odds": "1.57",
+          "odds": "1.53",
           "start": "2 AM",
           "chance": 67,
           "why": "Podziemski has reached 15 in 9 of 12 games without Curry, who is out. Phoenix let guards score more than usual and are missing Dillon Brooks. The risk is a heavy defeat, or another poor shooting night after his 12 on Sunday."
