@@ -146,14 +146,14 @@
     },
     {
       "date": "2026-12-29",
-      "note": "Dallas replace Hopp, so all three legs are NBA. Place by 12:45 AM. Prices are from other sources, so check Sky Bet's.",
+      "note": "All three legs are NBA. Place by 12:45 AM. Prices are Sky Bet's from late morning and can move.",
       "legs": [
         {
           "sport": "Basketball",
           "event": "Miami Heat at Dallas Mavericks",
           "market": "Match winner",
           "selection": "Dallas Mavericks to win",
-          "odds": "1.99",
+          "odds": "2.00",
           "start": "1 AM",
           "chance": 60,
           "why": "Dallas are 11-5 at home and have won four in a row. Miami have lost three in a row. The risk is that Dallas are without Kyrie Irving, while Miami have a full side."
@@ -163,7 +163,7 @@
           "event": "Milwaukee Bucks at Oklahoma City Thunder",
           "market": "Player points",
           "selection": "Jared McCain 15+ points",
-          "odds": "1.48",
+          "odds": "1.44",
           "start": "1 AM",
           "chance": 79,
           "why": "McCain has reached 15 in all of his last 10 games and in 17 of 22 starts. Milwaukee let guards score slightly more than usual. The risk is a blowout cutting his minutes."
@@ -173,7 +173,7 @@
           "event": "Brooklyn Nets at Portland Trail Blazers",
           "market": "Player points",
           "selection": "Julius Randle 20+ points",
-          "odds": "1.69",
+          "odds": "1.57",
           "start": "3 AM",
           "chance": 67,
           "why": "Randle has reached 20 in 22 of 32 games and in 7 of his last 10. The risk is the matchup: he scored 10 in 22 minutes against Portland on 21 December."
