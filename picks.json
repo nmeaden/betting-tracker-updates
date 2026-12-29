@@ -146,17 +146,17 @@
     },
     {
       "date": "2026-12-29",
-      "note": "McCain and Randle replace Oxford and Dallas. Place by 1:45 PM. NBA prices are estimates, so check Sky Bet's.",
+      "note": "Dallas replace Hopp, so all three legs are NBA. Place by 12:45 AM. Prices are from other sources, so check Sky Bet's.",
       "legs": [
         {
-          "sport": "Darts",
-          "event": "Max Hopp v Dave Chisnall",
+          "sport": "Basketball",
+          "event": "Miami Heat at Dallas Mavericks",
           "market": "Match winner",
-          "selection": "Max Hopp to win",
-          "odds": "1.80",
-          "start": "2:15 PM",
-          "chance": 64,
-          "why": "Hopp averaged 97.7 and 100.6 in his first two matches and has hit 20 of 28 doubles. Chisnall's average is about 92. The risk is that it leans on two matches: they were rated level before the event."
+          "selection": "Dallas Mavericks to win",
+          "odds": "1.99",
+          "start": "1 AM",
+          "chance": 60,
+          "why": "Dallas are 11-5 at home and have won four in a row. Miami have lost three in a row. The risk is that Dallas are without Kyrie Irving, while Miami have a full side."
         },
         {
           "sport": "Basketball",
