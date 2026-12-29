@@ -143,6 +143,42 @@
           "why": "Podziemski has reached 15 in 9 of 12 games without Curry, who is out. Phoenix let guards score more than usual and are missing Dillon Brooks. The risk is a heavy defeat, or another poor shooting night after his 12 on Sunday."
         }
       ]
+    },
+    {
+      "date": "2026-12-29",
+      "note": "Place by 1:45 PM. Prices are from other bookmakers, so check them on Sky Bet. All three are match winners.",
+      "legs": [
+        {
+          "sport": "Darts",
+          "event": "Max Hopp v Dave Chisnall",
+          "market": "Match winner",
+          "selection": "Max Hopp to win",
+          "odds": "1.80",
+          "start": "2:15 PM",
+          "chance": 64,
+          "why": "Hopp averaged 97.7 and 100.6 in his first two matches and has hit 20 of 28 doubles. Chisnall's average is about 92. The risk is that it leans on two matches: they were rated level before the event."
+        },
+        {
+          "sport": "Football",
+          "event": "Bromley v Oxford United",
+          "market": "Match result",
+          "selection": "Oxford United to win",
+          "odds": "1.70",
+          "start": "7:45 PM",
+          "chance": 64,
+          "why": "Oxford are third and get captain Cameron Brannagan back from a ban. Bromley are bottom, with one home win in nine. The risk is Oxford's manager, who has been in talks with Bristol City."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Miami Heat at Dallas Mavericks",
+          "market": "Match winner",
+          "selection": "Dallas Mavericks to win",
+          "odds": "1.99",
+          "start": "1 AM",
+          "chance": 60,
+          "why": "Dallas are 11-5 at home and have won four in a row. Miami have lost three in a row. The risk is that Dallas are without Kyrie Irving, while Miami have a full side."
+        }
+      ]
     }
   ]
 }
