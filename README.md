@@ -1,23 +1,59 @@
 # Betting Tracker
 
-An Android app for keeping track of your bets, with charts, reports and slip photos that fill themselves in.
+Keep track of your bets, with charts and a report in plain words. Pick your phone:
+
+- **[iPhone or iPad](#iphone-and-ipad):** add the web app to your home screen.
+- **[Android](#android):** install the full app, or add the web app if you'd rather not install a file.
+
+## iPhone and iPad
+
+<a href="https://nmeaden.github.io/betting-tracker-updates/app/"><img src="images/web-app.svg" alt="Open the web app" width="320"></a>
+
+1. Open this page in **Safari**, then tap the button above.
+2. Tap **Share**, the square with an arrow pointing up. If you can't see it, tap the menu button beside the address (three lines or three dots), then **Share**.
+3. Tap **Add to Home Screen**. If it isn't there, scroll down or tap **View More**.
+4. Leave **Open as Web App** switched on, and tap **Add**.
+5. Open **Bet Tracker** from your home screen, and add your bets there.
+
+Add it to your home screen before you type in any bets. Bets added in Safari don't move across to the home screen app.
+
+## Android
+
+| | Full app | Web app |
+|---|---|---|
+| Charts, reports and the daily pick | Yes | Yes |
+| Fills in a bet from a slip photo | Yes | No |
+| Reminders | Yes | No |
+| Shares a bet as a picture | Yes | No |
+| How you get it | Download and install a file | Add it from Chrome |
+
+### Full app
 
 <a href="https://github.com/nmeaden/betting-tracker-updates/raw/main/betting-tracker-0.8.4.apk"><img src="images/download.svg" alt="Download for Android" width="320"></a>
-
-## How to install it
 
 1. On your phone or tablet, tap the button above. If your browser warns you about the file, choose to download it anyway.
 2. Open the file when it finishes. It's in your **Downloads** if you miss the notification.
 3. The first time, Android asks for permission. Tap **Settings**, turn on **Allow from this source**, then go back.
 4. Tap **Install**, then **Open**.
 
-It works on most phones and tablets with Android 8 or later. It doesn't work on iPhones or iPads.
+It works on most phones and tablets with Android 8 or later.
 
-## Updates
+### Web app
 
-The app checks for a new version when you open it and offers to install it. The first time, Android asks you to allow installs again, this time from Betting Tracker. Your bets stay where they are.
+<a href="https://nmeaden.github.io/betting-tracker-updates/app/"><img src="images/web-app.svg" alt="Open the web app" width="320"></a>
 
-## If it won't install
+1. Open this page in **Chrome**, then tap the button above.
+2. Tap **Install** if the page offers it. Otherwise tap the three dots, then **Install and create shortcut**, then **Install**. Older versions of Chrome call it **Add to home screen**.
+3. Open **Bet Tracker** from your home screen.
+
+## Your bets and updates
+
+- **Where bets are kept:** on your own device. Deleting the app deletes them, so save a backup from the three-dot menu now and then.
+- **Moving between the two apps:** save a backup in one, then restore it in the other. Restoring replaces the bets already there.
+- **Updates:** both apps tell you when there's a new version, and your bets stay where they are. The first time the full app updates, Android asks you to allow installs again, this time from Betting Tracker.
+- **No signal:** the web app still opens once it's on your home screen.
+
+## If the full app won't install
 
 - **It's blocked on a Samsung:** open **Settings**, then **Security and privacy**, then **Auto Blocker**, and turn it off. You can turn it back on afterwards, but it has to be off to install updates too.
 - **Google Play Protect warns you:** the app isn't from the Play Store, so Google may not recognise it. If you're happy to go ahead, look for **Install anyway**, which may be under **More details**.

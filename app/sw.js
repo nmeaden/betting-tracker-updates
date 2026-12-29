@@ -1,0 +1,31 @@
+// Keeps a copy of the app on the device, so it opens without a connection. publish.mjs replaces VERSION with a fingerprint
+// of the files, which is how phones notice a new version.
+const VERSION = 'b47c93aaf7bd';
+const CACHE = `bets-${VERSION}`;
+const FILES = [
+  './', 'style.css', 'app.js', 'ui.js', 'charts.js', 'form.js', 'domain.js', 'store.js', 'manifest.webmanifest',
+  'fonts/barlow_regular.ttf', 'fonts/barlow_semibold.ttf', 'fonts/barlowcondensed_bold.ttf', 'icons/icon-192.png',
+];
+
+self.addEventListener('install', (event) => {
+  // "reload" skips the browser's own cache, which could still hold the old files.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) if (name.startsWith('bets-') && name !== CACHE) await caches.delete(name);
+    await self.clients.claim();
+  })());
+});
+
+// The page asks for this once the person taps Update, so files from two versions are never mixed.
+self.addEventListener('message', (event) => {
+  if (event.data === 'update') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+  event.respondWith(caches.open(CACHE).then((cache) => cache.match(event.request, { ignoreSearch: true })).then((saved) => saved ?? fetch(event.request)));
+});
