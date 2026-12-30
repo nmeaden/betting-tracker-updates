@@ -182,17 +182,27 @@
     },
     {
       "date": "2026-12-30",
-      "note": "Place by 7:30 PM. Pays about 3.59. The Suns replace the darts leg. The Queen price is an estimate and the others aren't Sky Bet's, so check them.",
+      "note": "New version built from the Premier League games. Place between 7:00 and 7:25 PM, once Villa's line-up is out. Prices are estimates, so check Sky Bet's.",
       "legs": [
         {
           "sport": "Football",
-          "event": "Aberdeen v Motherwell",
-          "market": "Double chance",
-          "selection": "Motherwell or draw",
-          "odds": "1.63",
-          "start": "7:45 PM",
-          "chance": 67,
-          "why": "Aberdeen have won only two of nine home league games and lost six. Motherwell have avoided defeat in six of ten away games. The risk is that Aberdeen won 4-0 when they met in September."
+          "event": "Crystal Palace v Bournemouth",
+          "market": "Most corners",
+          "selection": "Bournemouth most corners",
+          "odds": "1.50",
+          "start": "7:30 PM",
+          "chance": 70,
+          "why": "Palace win the fewest corners in the league, and have had four in total in their last five games. Bournemouth average 5.5 a game. The risk is that Bournemouth score early and sit back."
+        },
+        {
+          "sport": "Football",
+          "event": "Aston Villa v Liverpool",
+          "market": "Player to be fouled",
+          "selection": "Johan Manzambi to be fouled 2+ times",
+          "odds": "1.60",
+          "start": "8:15 PM",
+          "chance": 70,
+          "why": "Manzambi has been fouled at least twice in 12 of his 13 league starts. Liverpool commit more fouls than most teams. The risk is that he is often taken off late on."
         },
         {
           "sport": "Basketball",
@@ -203,16 +213,6 @@
           "start": "12 AM",
           "chance": 87,
           "why": "Queen has had four or more rebounds in 32 of 34 games. Detroit give up more rebounds than most teams. The risk is short minutes, as he usually comes off the floor after 15 to 25."
-        },
-        {
-          "sport": "Basketball",
-          "event": "Philadelphia 76ers at Phoenix Suns",
-          "market": "Match winner",
-          "selection": "Phoenix Suns to win",
-          "odds": "1.67",
-          "start": "2 AM",
-          "chance": 63,
-          "why": "Philadelphia played last night, and LeBron James and Joel Embiid have each missed four of five second nights this season. The risk is that Phoenix have lost nine of 17 at home."
         }
       ]
     }
