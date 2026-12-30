@@ -22,7 +22,7 @@ Add it to your home screen before you type in any bets. Bets added in Safari don
 | | Full app | Web app |
 |---|---|---|
 | Charts, reports and the daily pick | Yes | Yes |
-| Fills in a bet from a slip photo | Yes | No |
+| Fills in a bet from a slip photo | Yes | Yes |
 | Reminders | Yes | No |
 | Shares a bet as a picture | Yes | No |
 | How you get it | Download and install a file | Add it from Chrome |

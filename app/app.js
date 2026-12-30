@@ -6,7 +6,8 @@ import {
 } from './domain.js';
 import { barChart, legBars, lineChart } from './charts.js';
 import { BackupError, Store, fromBackup, toBackup, toCsv } from './store.js';
-import { draftFromBet, draftFromPick, drawForm, newDraft } from './form.js';
+import { draftFromBet, draftFromPick, draftWithSlip, drawForm, newDraft, slipNote } from './form.js';
+import { ReaderError, readPhoto } from './photo.js';
 import { button, chips, confirm, dot, empty, field, h, heading, icon, panel, resultPicker, row, small, spread, toast } from './ui.js';
 
 const PICKS = 'https://raw.githubusercontent.com/nmeaden/betting-tracker-updates/main/picks.json';
@@ -20,7 +21,7 @@ const isInstalled = () => matchMedia('(display-mode: standalone)').matches || na
 let store;
 let today = todayHere();
 let installPrompt = null;
-/** What is on top of the tabs: null, 'settings', or a bet being typed in. */
+/** What is on top of the tabs: null, 'settings', a slip being read, or a bet being typed in. */
 let page = null;
 const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, openResults: new Set(), showReasons: false };
 
@@ -117,6 +118,33 @@ function restore() {
     } catch (error) {
       toast(error instanceof BackupError ? error.message : "That file couldn't be read.");
     }
+  });
+  input.click();
+}
+
+/** Fills in a new bet from a slip photo. The photo stays on the device, and isn't kept. */
+function startFromPhoto() {
+  const input = h('input', { type: 'file', accept: 'image/*' });
+  input.addEventListener('change', async () => {
+    const [file] = input.files;
+    if (!file) return;
+    const reading = { reading: true };
+    open(reading);
+    let draft = newDraft(today);
+    let note;
+    try {
+      const slip = await readPhoto(file);
+      if (slip) draft = draftWithSlip(draft, slip, store.bets.flatMap((b) => b.legs));
+      note = slipNote(slip, draft);
+    } catch (error) {
+      console.error(error);
+      note = error instanceof ReaderError ? "The slip reader couldn't start. Check you're online and try again, or type the bet in." : "That picture couldn't be opened, so please type the bet in.";
+    }
+    // They may have gone back while it was reading.
+    if (page !== reading) return;
+    page = { draft, note, original: JSON.stringify(draft) };
+    draw();
+    scrollTo(0, 0);
   });
   input.click();
 }
@@ -270,7 +298,7 @@ function datedChart(points, name, format, label, needs, chart) {
   if (!points.length) return empty('Nothing to chart', needs ? `This needs ${needs} won or lost bets.` : 'No matching bets have a result yet.');
   if (ui.asTable) return table([...points].reverse().map((p) => [name(p.date), format(p.value)]), label);
   const box = h('div', { class: 'stack' });
-  const width = Math.min(innerWidth, 640) - 64;
+  const width = Math.max(240, Math.min(innerWidth, 640) - 64);
   const fill = () => {
     const point = ui.selected === null ? null : points[ui.selected];
     // Only the detail and the drawing change while a finger is moving, so the page doesn't jump.
@@ -352,7 +380,7 @@ function betsTab() {
   const matching = applyFilter(ui.filter, bets, today);
   const settled = matching.filter(isSettled);
   return [
-    button('Type in a bet', () => openForm(newDraft(today)), { kind: 'filled' }),
+    row(button('Start from a photo', startFromPhoto, { kind: 'filled' }), button('Type in a bet', () => openForm(newDraft(today)))),
     waiting.length > 0 && [heading('Waiting for a result'), waiting.map((b) => settleCard(b, false))],
     !bets.length && panel(empty('No bets yet', "Add your first treble once you've placed it.")),
     bets.some(isSettled) && [heading('Settled'), filterBar(matching.length), settled.length ? settled.map(settledCard) : panel(empty('Nothing matches', 'Try clearing a filter.'))],
@@ -429,9 +457,10 @@ function draw() {
       if (await confirm('Delete this bet?', 'It will be removed from your history and charts.', 'Delete') && change(() => store.remove(draft.id), 'Bet deleted')) close();
     };
     app.replaceChildren(
-      h('div', { class: 'bar' }, iconButton('back', 'Back', () => history.back()), h('h1', {}, page === 'settings' ? 'Settings' : draft.id ? 'Edit bet' : 'Add bet'),
+      h('div', { class: 'bar' }, iconButton('back', 'Back', () => history.back()), h('h1', {}, page === 'settings' ? 'Settings' : draft?.id ? 'Edit bet' : 'Add bet'),
         draft?.id ? iconButton('delete', 'Delete bet', remove) : ''), main);
     if (page === 'settings') main.append(...settings());
+    else if (page.reading) main.append(panel(h('div', { role: 'status' }, heading('Reading the slip…')), h('progress', { 'aria-label': 'Reading the slip' }), small('The first time takes longer, because it downloads the slip reader (about 5 MB). Your photo stays on this device.')));
     else drawForm(main, { draft, note, bets: store.bets, today, onSave: (bet) => { if (change(() => store.save(bet), 'Bet saved')) close(); } });
     return;
   }

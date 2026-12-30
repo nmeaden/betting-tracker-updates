@@ -134,3 +134,5 @@ dialog.sheet { width: 100%; max-width: 640px; max-height: 88dvh; margin: auto au
 #toast.shown { visibility: visible; opacity: 1; }
 #toast .text { color: #4c5f00; margin: -10px -8px; }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+progress { width: 100%; accent-color: var(--accent); }

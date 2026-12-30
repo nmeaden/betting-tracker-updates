@@ -46,12 +46,55 @@ export function betFromDraft(d) {
   };
 }
 
-/** A boost only ever raises the price, so a lower total means a mistyped leg. */
-function oddsWarning(d) {
+/** Uses the app's own spelling of a market where there is one, so filters don't split it in two. */
+function tidyMarket(read) {
+  const known = {
+    'full time result': 'Match result', 'total goals': 'Over/under goals',
+    'any time touchdown scorer': 'Anytime touchdown', 'anytime touchdown scorer': 'Anytime touchdown',
+  }[read.toLowerCase()];
+  return known ?? Object.values(MARKETS).flat().find((m) => m.toLowerCase() === read.toLowerCase()) ?? read;
+}
+
+/** The form filled in from a slip, or null when some of it has already been typed. */
+export function draftWithSlip(draft, slip, pastLegs) {
+  if (draft.legs.some((l) => l.selection.trim() || l.event.trim() || l.odds.trim())) return null;
+  const legs = slip.legs.map((l) => ({
+    // Left blank when unknown, so the form asks instead of quietly filing it under the wrong sport.
+    sport: l.sport ?? pastLegs.find((p) => p.selection.toLowerCase() === l.selection.toLowerCase())?.sport ?? '',
+    event: l.event, market: tidyMarket(l.market), selection: l.selection, odds: l.odds ? exactOdds(l.odds) : '', result: l.result,
+  }));
+  const wanted = Math.max(legs.length, slip.expectedLegs ?? 3);
+  const product = slip.legs.reduce((total, l) => total * (l.odds ? decimalOf(l.odds) : 1), 1);
+  // The slip rounds its prices, so only a clear gap from the legs' own total counts as a boost.
+  const isBoost = slip.totalOdds && (slip.legs.every((l) => !l.odds) || (legs.length === wanted && slip.legs.every((l) => l.odds) && decimalOf(slip.totalOdds) > product * 1.01));
+  while (legs.length < wanted) legs.push(newLeg());
+  return {
+    ...draft, legs, bookmaker: slip.bookmaker ?? draft.bookmaker, date: slip.placed ?? draft.date,
+    stake: slip.stakePence ? plainMoney(slip.stakePence) : draft.stake, boost: isBoost ? exactOdds(slip.totalOdds) : '',
+    slipOdds: slip.totalOdds && exactOdds(slip.totalOdds), cashOut: slip.cashOutPence == null ? '' : plainMoney(slip.cashOutPence),
+  };
+}
+
+/** What to tell the person once a photo has been read. */
+export function slipNote(slip, draft) {
+  if (!slip) return "The slip couldn't be read, so please type it in.";
+  if (draft.legs.some((l) => !l.selection || !l.event || !l.market || !l.sport) || (draft.legs.some((l) => !l.odds) && !hasOnePrice(draft))) {
+    return "Filled in from your slip, but some of it wasn't clear. Fill in the blanks and check the rest.";
+  }
+  if (hasOnePrice(draft)) return 'Filled in from your slip, which has one price for the whole bet, so the legs have no odds. Check the date and the rest before you save.';
+  return slip.placed ? 'Filled in from your slip. Check it before you save.' : "Filled in from your slip, which doesn't show when it was placed. Check the date and the rest before you save.";
+}
+
+/** Says when the legs can't be right, because they multiply to more or less than the total. */
+export function oddsWarning(d) {
   const prices = d.legs.map((l) => parseOdds(l.odds));
+  if (prices.some((p) => !p)) return null;
+  const product = prices.reduce((all, p) => all * decimalOf(p), 1);
   const boost = parseOdds(d.boost);
-  if (!boost || prices.some((p) => !p) || decimalOf(boost) >= prices.reduce((all, p) => all * decimalOf(p), 1) * 0.99) return null;
-  return `Your legs multiply to ${combinedOdds(prices)}, which is more than the total odds of ${d.boost.trim()}. Check each leg's odds.`;
+  // A boost only ever raises the price.
+  if (boost && decimalOf(boost) < product * 0.99) return `Your legs multiply to ${combinedOdds(prices)}, which is more than the total odds of ${d.boost.trim()}. Check each leg's odds.`;
+  if (boost || !d.slipOdds || Math.abs(decimalOf(parseOdds(d.slipOdds)) / product - 1) <= 0.01) return null;
+  return `Your legs multiply to ${combinedOdds(prices)}, but the slip says ${d.slipOdds}. Check each leg's odds.`;
 }
 
 /** Draws the form into `root`. `draft` is changed as the person types. */
