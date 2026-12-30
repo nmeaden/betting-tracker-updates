@@ -182,7 +182,7 @@
     },
     {
       "date": "2026-12-30",
-      "note": "Brentford's corners replace Manzambi, whose price was too short. Place by 7:25 PM. Prices aren't Sky Bet's, so check them.",
+      "note": "Motherwell or draw replaces Brentford's corners. Place by 7:25 PM. The Motherwell price isn't Sky Bet's, so check it.",
       "legs": [
         {
           "sport": "Football",
@@ -191,18 +191,18 @@
           "selection": "Bournemouth most corners",
           "odds": "1.53",
           "start": "7:30 PM",
-          "chance": 70,
+          "chance": 66,
           "why": "Palace win the fewest corners in the league, and have had four in total in their last five games. Bournemouth average 5.5 a game. The risk is that Bournemouth score early and sit back."
         },
         {
           "sport": "Football",
-          "event": "Coventry City v Brentford",
-          "market": "Team corners",
-          "selection": "Brentford under 5.5 corners",
-          "odds": "1.74",
-          "start": "7:30 PM",
-          "chance": 64,
-          "why": "Brentford have had five or fewer corners in 12 of 17 league games, and average four. The risk is that Coventry give up more than five a game."
+          "event": "Aberdeen v Motherwell",
+          "market": "Double chance",
+          "selection": "Motherwell or draw",
+          "odds": "1.63",
+          "start": "7:45 PM",
+          "chance": 67,
+          "why": "Aberdeen have won only two of nine home league games and lost six. Motherwell have avoided defeat in six of ten away games. The risk is that Aberdeen won 4-0 when they met in September."
         },
         {
           "sport": "Basketball",
