@@ -260,7 +260,7 @@ const COMPETITIONS = [
   ['NBA', /\bNBA\b/],
   ['Tennis', /\b(ATP|WTA|tennis|wimbledon|roland garros|(french|us|australian) open|set betting)\b/i],
   // Sky Bet says "Full Time Result" for football, and "Match Result" for darts and the NFL.
-  ['Football', /\b(full time result|asian handicap|stoppage time|both teams|double chance|draw no bet|goals?|goalscorer|corners|premier league|championship|league (one|two)|FA cup|la liga|serie a|bundesliga|ligue 1)\b/i],
+  ['Football', /\b(full time result|asian handicap|stoppage time|both teams|both halves|double chance|draw no bet|goals?|goalscorer|goalkeeper|fouls committed|to be booked|corners|premier league|championship|league (one|two)|FA cup|la liga|serie a|bundesliga|ligue 1)\b/i],
 ];
 
 /** Null rather than a guess when nothing on the slip says. */
@@ -342,45 +342,108 @@ function foldSize(text) {
 
 // ---- bet365 ----
 
-/** The heading of a bet365 bet: "£5.00 Trebles". Text readers often lose the pound sign. */
-const HEADING_365 = whole(/\D{0,2}(\d[\d,]*\.\d{2})\s*(Singles?|Doubles?|Trebles?|(\d{1,2})[ -]?Folds?)/i);
+/** The heading of a bet365 bet: "£5.00 Trebles" or "£25.00 Bet Builder +". Text readers often lose the pound sign. */
+const HEADING_365 = whole(/\D{0,2}(\d[\d,]*\.\d{2})\s*(Singles?|Doubles?|Trebles?|(\d{1,2})[ -]?Folds?|Bet ?Builder ?\+?)/i);
 const PRICED = whole(/(.*[A-Za-z].*?)\s+(\d{1,3}\.\d{2,3}|\d{1,3}\/\d{1,3})/);
-const BESIDES_TEAMS = whole(/\d*['’]?\s*\+?\s*Stoppage Time|Lead by|Share|Edit Bet|Cash ?Out.*|Bet Builder|.*Early Payout.*/i);
+/** "BET BUILDER 16/1", which is in slanted capitals, so a letter or the price can be misread. */
+const BUILDER_365 = /^(?:\S{1,2}\s+)?B[A-Z]{2}\s?BU[A-Z]{3,6}(?:\s+(\S+))?$/;
+const BADGE_365 = /^(SU\w ON\b.*|EARLY P.*|.*\bWINNINGS BOOST)$/;
+const BESIDES_TEAMS = whole(/\d*['’]?\s*\+?\s*Stoppage Time|Lead by|Share|.*Re-?use Selections?|Edit Bet|Cash ?Out.*|Bet ?Builder|.*Early Payout.*/i);
 
 /**
- * Reads the first bet on a "My Bets" screen. Each leg is its selection and price on one row, then the market, then the two
- * teams on rows of their own. There is no total price and no date. Each leg's result is only a coloured tick, so results are
- * known only when the whole bet won.
+ * Reads a bet on a "My Bets" screen. A leg is its selection and price on one row, then the market, then the two teams on
+ * rows of their own. A Bet Builder has "BET BUILDER 16/1" instead, then each selection with its market underneath, then the
+ * teams. No date is shown, and results are only coloured ticks, which come in as each line's `tick`.
+ *
+ * The screen is often scrolled, so either end of a bet can be missing, and part of another can be showing.
  */
 function readBet365Slip(lines) {
-  const rows = joinRows(lines);
-  const head = rows.find((l) => HEADING_365.test(l.text));
-  if (!head) return null;
-  const [, stake, kind, folds] = HEADING_365.exec(head.text);
-  const end = rows.find((l) => l.top > head.bottom && startsWith(l, 'Stake'))?.top ?? Infinity;
-  const body = rows.filter((l) => l.top >= head.bottom && middle(l) < end);
-  const starts = body.filter((l) => PRICED.test(l.text));
-  if (!starts.length) return null;
+  const menu = lines.find((l) => is(l, 'All Sports'));
+  const shown = joinRows(lines.filter((l) => !BADGE_365.test(l.text) && (!menu || l.top < menu.top - height(menu) * 3.5)));
+  const heads = shown.filter((l) => HEADING_365.test(l.text));
+  if (!heads.length && !shown.some((l) => BUILDER_365.test(l.text)) && !(menu && lines.some((l) => is(l, 'My Bets')))) return null;
+  const bets = [null, ...heads].map((head, i) => {
+    const rows = shown.filter((l) => l !== head && l.top >= (head ? middle(head) : 0) && l.top < (heads[i]?.top ?? Infinity));
+    const foot = rows.find((l) => startsWith(l, 'Stake'));
+    return { head, rows, foot, sections: sectionsOf(rows.filter((l) => !foot || middle(l) < foot.top)) };
+  }).filter((bet) => bet.sections.length);
+  const whole365 = bets.find((bet) => bet.head && bet.foot) ?? bets.reduce((most, bet) => (!most || bet.sections.length > most.sections.length ? bet : most), null);
+  return whole365 && betFrom(whole365, lines);
+}
 
-  const won = lines.some((l) => is(l, 'Won') && l.bottom > head.top - height(head) * 2 && l.top < head.bottom);
-  const legs = starts.map((line, i) => {
-    const [, selection, odds] = PRICED.exec(line.text);
-    const below = body.filter((l) => l.top > middle(line) && l.top < (starts[i + 1]?.top ?? Infinity));
-    // Scores and running totals are over on the right.
-    const words = below.filter((l) => l.left < line.left + height(line) * 2 && !BESIDES_TEAMS.test(l.text) && !resultCalled(l.text)).map((l) => l.text);
-    const [market = '', ...sides] = words;
-    // A team's shirt can be read as a number.
-    const teams = sides.map((t) => t.replace(/^\d+%?\s+(?=\p{L}{3})/u, ''));
-    const event = teams.find((t) => FIXTURE.test(t)) ?? (teams.length >= 2 ? teams.slice(-2).join(' v ') : '');
-    return {
-      selection: selection.trim(), market, event, odds: parseOdds(odds), result: below.some((l) => is(l, 'Void')) ? 'VOID' : won ? 'WON' : 'PENDING',
-      sport: guessSport(event, market, below.map((l) => l.text).join(' ')),
-    };
-  });
+/** The bet's legs and Bet Builders, each with the rows under it. Anything above the first one has lost its own top. */
+function sectionsOf(rows) {
+  const starts = rows.filter((l) => BUILDER_365.test(l.text) || PRICED.test(l.text));
+  const sections = starts.map((start, i) => {
+    const builder = BUILDER_365.exec(start.text);
+    const below = rows.filter((l) => l.top > middle(start) && l.top < (starts[i + 1]?.top ?? Infinity));
+    // Scores, running totals and dates are over on the right.
+    const words = below.filter((l) => l.left < start.left + height(start) * 4 && letters(l.text) >= 3 && !BESIDES_TEAMS.test(l.text) && !resultCalled(l.text))
+      .map((l) => ({ ...l, text: withoutIcon(l.text) }));
+    const isVoid = below.some((l) => is(l, 'Void'));
+    const sportIn = (event, market) => guessSport(event, market, [start, ...below].map((l) => l.text).join(' '));
+    if (!builder) {
+      const [, selection, odds] = PRICED.exec(start.text);
+      const [market, ...teams] = words.map((l) => l.text);
+      const event = matchFrom(teams.slice(-2));
+      return { odds: parseOdds(odds), event, sport: sportIn(event, market ?? ''), result: isVoid ? 'VOID' : start.tick, picks: [{ selection: withoutIcon(selection.trim()), market: market ?? '' }] };
+    }
+    // A selection and its market are closer together than anything else is.
+    const gaps = words.slice(1).map((l, j) => middle(l) - middle(words[j]));
+    const groups = [];
+    words.forEach((l, j) => (j > 0 && gaps[j - 1] < Math.min(...gaps) * 1.25 ? groups.at(-1).push(l) : groups.push([l])));
+    const last = groups.findLastIndex((g) => g.length > 1);
+    const event = matchFrom(groups.slice(last + 1, last + 3).map(([l]) => l.text));
+    const picks = groups.slice(0, last + 1).map((g) => ({
+      selection: (g.length > 1 ? g.slice(0, -1) : g).map((l) => l.text).join(' '), market: g.length > 1 ? g.at(-1).text : '', result: g[0].tick,
+    }));
+    return { isBuilder: true, odds: /[/.]/.test(builder[1] ?? '') ? parseOdds(builder[1]) : null, event, sport: sportIn(event, ''), result: isVoid ? 'VOID' : start.tick, picks };
+  }).filter((s) => s.picks.length);
+  const isCut = starts.length > 0 && rows.some((l) => l.top < starts[0].top && Math.abs(l.left - starts[0].left) < height(l) && letters(l.text) >= 3 && !BESIDES_TEAMS.test(l.text));
+  return Object.assign(sections, { isCut });
+}
+
+function betFrom({ head, rows, foot, sections }, lines) {
+  const [, headStake, kind = '', folds] = (head && HEADING_365.exec(head.text)) ?? [];
+  const stake = (headStake ? parseMoney(headStake) : foot && amountFor(rows.filter((l) => l.top >= foot.top), 'Stake')) || null;
+  const returns = foot ? amountFor(rows.filter((l) => l.top >= foot.top), 'To Re') : null;
+  const product = sections.reduce((total, s) => total * (s.odds ? decimalOf(s.odds) : 1), 1);
+  const isPriced = sections.every((s) => s.odds);
+  const boost = firstOf(lines, (l) => /(\d{1,3})% WINNINGS BOOST/i.exec(l.text)?.[1]);
+  const isOneBuilder = sections.length === 1 && sections[0].isBuilder && !folds;
+  // Something floats over the returns on an iPhone. A boost adds to the winnings and not to the stake.
+  const paid = priceFrom(returns, stake) ?? (boost && isPriced && foot ? parseOdds(((product - 1) * (1 + boost / 100) + 1).toFixed(2)) : null);
+  /** It pays more than the prices that can be seen, so there is a boost or a leg is missing. Money is rounded, so a little more is nothing. */
+  const paysMore = paid !== null && isPriced && decimalOf(paid) > product * 1.01;
+  const counted = folds ? Number(folds) : ['s', 'd', 't'].indexOf(kind[0]?.toLowerCase()) + 1;
+  // Without a number of legs or the end of the bet, there's no telling whether there are more. One Bet Builder ends with its teams.
+  const isEndSeen = foot || (stake && isOneBuilder && sections[0].event);
+  const isPartial = counted ? sections.length < counted : sections.isCut || !isEndSeen || (paysMore && !boost);
+  const won = head && lines.some((l) => is(l, 'Won') && l.bottom > head.top - height(head) * 2 && l.top < head.bottom);
+  const of = (result) => (result === 'VOID' ? result : won ? 'WON' : result ?? 'PENDING');
+
+  const [only] = sections;
+  const isWholeBet = isOneBuilder && !sections.isCut && !(paysMore && !boost);
+  const legs = isWholeBet
+    // The whole bet is one Bet Builder, so its selections are the legs and only the bet has a price.
+    ? only.picks.map(({ selection, market, result }) => ({ selection, market, event: only.event, odds: null, result: of(only.result === 'VOID' ? 'VOID' : result), sport: only.sport }))
+    // A Bet Builder that is part of a bigger bet has one price, so it is one leg.
+    : sections.map((s) => ({
+      selection: s.picks.map((p) => p.selection).join(' + '), market: s.isBuilder ? 'Bet Builder' : s.picks[0].market, event: s.event, odds: s.odds,
+      result: of(s.result ?? (s.picks.some((p) => p.result === 'LOST') ? 'LOST' : s.isBuilder && s.picks.every((p) => p.result === 'WON') ? 'WON' : null)), sport: s.sport,
+    }));
   return {
-    legs, expectedLegs: folds ? Number(folds) : ['s', 'd', 't'].indexOf(kind[0].toLowerCase()) + 1,
-    totalOdds: null, stakePence: parseMoney(stake) || null, placed: null, cashOutPence: null, bookmaker: 'bet365',
+    legs, expectedLegs: counted || legs.length + (!isWholeBet && isPartial ? 1 : 0),
+    totalOdds: isWholeBet && !paysMore && only.odds ? only.odds : paid,
+    stakePence: stake, placed: null, cashOutPence: null, bookmaker: 'bet365', isPartial,
   };
+}
+
+/** Ticks, dots and team shirts can be read as a symbol, a number, a stray small letter or an O. */
+const withoutIcon = (text) => text.replace(/^(?:[^\p{L}\s]{1,3}|\p{Ll}|O)\s+(?=\p{Lu})/u, '');
+function matchFrom(rows) {
+  const teams = rows.map((t) => t.replace(/^\d+%?\s+(?=\p{L}{3})/u, '')).map((t) => t.charAt(0).toUpperCase() + t.slice(1));
+  return teams.find((t) => FIXTURE.test(t)) ?? (teams.length === 2 ? teams.join(' v ') : '');
 }
 
 /** Joins text on the same row that sits close together, because a selection and its price can be read separately. */
@@ -392,7 +455,7 @@ function joinRows(lines) {
     if (at < 0) joined.push(line);
     else {
       const before = joined[at];
-      joined[at] = { text: `${before.text} ${line.text}`, left: before.left, top: Math.min(before.top, line.top), right: line.right, bottom: Math.max(before.bottom, line.bottom) };
+      joined[at] = { ...before, text: `${before.text} ${line.text}`, left: before.left, top: Math.min(before.top, line.top), right: line.right, bottom: Math.max(before.bottom, line.bottom) };
     }
   }
   return joined.sort(byTop);
@@ -440,4 +503,11 @@ export function doubts(slip) {
   // A BuildABet always has more than one leg from the same match, so without that its prices were just missed.
   const isOdd = onePrice && new Set(legs.map((l) => l.event)).size === legs.length;
   return blanks + (isOdd ? 3 : 0) + 4 * Math.max(0, (slip.expectedLegs ?? 0) - legs.length) + (isOff ? 2 : 0);
+}
+
+/** The circles behind bet365's ticks and crosses. Its bars and headings are a much brighter green, and red shirts a much deeper red. */
+export function tickColour(r, g, b) {
+  if (r < 90 && g > 100 && g < 180 && b > 70 && b < 150 && g - r > 50) return 'WON';
+  if (r > 160 && r < 235 && g > 60 && g < 135 && b > 60 && b < 135 && r - g > 65) return 'LOST';
+  return null;
 }

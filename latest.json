@@ -1,5 +1,5 @@
 {
-  "version": "0.8.5",
-  "file": "betting-tracker-0.8.5.apk",
-  "notes": "Add old bets in bulk: tap \"Add old bets from photos\" on the Bets tab, or share several slip screenshots to the app at once, with one bet in each. Bets you share as a picture now leave the money out unless you switch it on."
+  "version": "0.8.6",
+  "file": "betting-tracker-0.8.6.apk",
+  "notes": "Reads bet365 slips much better: Bet Builders, winnings boosts, and which legs won or lost. If a screenshot cuts part of the bet off, the app now says so."
 }

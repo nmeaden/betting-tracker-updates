@@ -70,7 +70,8 @@ export function draftWithSlip(draft, slip, pastLegs) {
   while (legs.length < wanted) legs.push(newLeg());
   return {
     ...draft, legs, bookmaker: slip.bookmaker ?? draft.bookmaker, date: slip.placed ?? draft.date,
-    stake: slip.stakePence ? plainMoney(slip.stakePence) : draft.stake, boost: isBoost ? exactOdds(slip.totalOdds) : '',
+    // The usual stake would look like it came from the picture.
+    stake: slip.stakePence ? plainMoney(slip.stakePence) : slip.isPartial ? '' : draft.stake, boost: isBoost ? exactOdds(slip.totalOdds) : '',
     slipOdds: slip.totalOdds && exactOdds(slip.totalOdds), cashOut: slip.cashOutPence == null ? '' : plainMoney(slip.cashOutPence),
   };
 }
@@ -78,6 +79,7 @@ export function draftWithSlip(draft, slip, pastLegs) {
 /** What to tell the person once a photo has been read. */
 export function slipNote(slip, draft) {
   if (!slip) return "The slip couldn't be read, so please type it in.";
+  if (slip.isPartial) return 'Only part of this bet is in the picture. Fill in the blanks, remove any leg that shouldn\'t be there, and check the rest.';
   if (draft.legs.some((l) => !l.selection || !l.event || !l.market || !l.sport) || (draft.legs.some((l) => !l.odds) && !hasOnePrice(draft))) {
     return "Filled in from your slip, but some of it wasn't clear. Fill in the blanks and check the rest.";
   }

@@ -1,6 +1,6 @@
 // Finds the text in a slip photo, on the phone itself, and hands it to slip.js. The reader is several megabytes, so it's only
 // fetched the first time someone uses it. sw.js keeps it after that.
-import { addMissed, doubts, pricesWithBadges, readSlip, tidyLines } from './slip.js';
+import { addMissed, doubts, pricesWithBadges, readSlip, tickColour, tidyLines } from './slip.js';
 
 /** Widths the reader does well at, which are about those of a phone's screenshot. The rest are for when the first doesn't add up. */
 const WIDTHS = [1440, 1290, 1600];
@@ -78,7 +78,7 @@ async function linesIn(worker, canvas) {
     })))));
   }
   const lines = addMissed(...looks);
-  return [...lines, ...pricesWithBadges(lines).flatMap((l) => badgeUnder(l, canvas))];
+  return [...lines.map((l) => withTick(l, canvas)), ...pricesWithBadges(lines).flatMap((l) => badgeUnder(l, canvas))];
 }
 
 /** The badges are too small to read reliably, but their colours are plain: red for lost and green for won. */
@@ -97,4 +97,19 @@ function badgeUnder(line, canvas) {
   const enough = data.length / 4 * 0.15;
   if (Math.max(red, green) < enough) return [];
   return [{ ...box, text: red > green ? 'Lost' : 'Won' }];
+}
+
+/** bet365 puts a tick on a green circle, or a cross on a red one, just left of a selection. The text reader can take it for a letter. */
+function withTick(line, canvas) {
+  const tall = line.bottom - line.top;
+  const [left, top] = [Math.max(0, Math.round(line.left - tall * 2.2)), Math.max(0, Math.round((line.top + line.bottom) / 2 - tall * 0.7))];
+  const { data } = canvas.getContext('2d').getImageData(left, top, Math.max(1, Math.round(line.left + tall * 1.2) - left), Math.max(1, Math.round(tall * 1.4)));
+  let red = 0;
+  let green = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const tick = tickColour(data[i], data[i + 1], data[i + 2]);
+    if (tick === 'LOST') red++;
+    else if (tick === 'WON') green++;
+  }
+  return Math.max(red, green) < tall * tall * 0.2 ? line : { ...line, tick: red > green ? 'LOST' : 'WON' };
 }
