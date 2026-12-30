@@ -182,18 +182,8 @@
     },
     {
       "date": "2026-12-30",
-      "note": "Place by 7:25 PM. Pays about 3.64. Prices are Sky Bet's from about 4 PM and can move.",
+      "note": "Place by 7:25 PM. Pays about 3.97. Motherwell or draw replaces Bournemouth most corners. Prices are Sky Bet's from about 4 PM and can move.",
       "legs": [
-        {
-          "sport": "Football",
-          "event": "Crystal Palace v Bournemouth",
-          "market": "Most corners",
-          "selection": "Bournemouth most corners",
-          "odds": "1.53",
-          "start": "7:30 PM",
-          "chance": 66,
-          "why": "Palace win the fewest corners in the league, and have had four in total in their last five games. Bournemouth average 5.5 a game. The risk is that Bournemouth score early and sit back."
-        },
         {
           "sport": "Football",
           "event": "Coventry City v Brentford",
@@ -203,6 +193,16 @@
           "start": "7:30 PM",
           "chance": 64,
           "why": "Brentford have had five or fewer corners in 12 of 17 league games, and average four. The risk is that Coventry give up more than five a game."
+        },
+        {
+          "sport": "Football",
+          "event": "Aberdeen v Motherwell",
+          "market": "Double chance",
+          "selection": "Motherwell or draw",
+          "odds": "1.67",
+          "start": "7:45 PM",
+          "chance": 67,
+          "why": "Aberdeen have won only two of nine home league games and lost six. Motherwell have avoided defeat in six of ten away games. The risk is that Aberdeen won 4-0 when they met in September."
         },
         {
           "sport": "Basketball",
