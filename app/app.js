@@ -7,7 +7,7 @@ import {
 import { barChart, legBars, lineChart } from './charts.js';
 import { BackupError, Store, fromBackup, toBackup, toCsv } from './store.js';
 import { draftFromBet, draftFromPick, draftWithSlip, drawForm, newDraft, slipNote } from './form.js';
-import { ReaderError, readPhoto } from './photo.js';
+import { ReaderError, readPhotos } from './photo.js';
 import { button, chips, confirm, dot, empty, field, h, heading, icon, panel, resultPicker, row, small, spread, toast } from './ui.js';
 
 const PICKS = 'https://raw.githubusercontent.com/nmeaden/betting-tracker-updates/main/picks.json';
@@ -122,20 +122,20 @@ function restore() {
   input.click();
 }
 
-/** Fills in a new bet from a slip photo. The photo stays on the device, and isn't kept. */
+/** Fills in a new bet from a slip photo, or from several screenshots of one long bet. They stay on the device, and aren't kept. */
 function startFromPhoto() {
-  const input = h('input', { type: 'file', accept: 'image/*' });
+  const input = h('input', { type: 'file', accept: 'image/*', multiple: true });
   input.addEventListener('change', async () => {
-    const [file] = input.files;
-    if (!file) return;
+    const files = [...input.files];
+    if (!files.length) return;
     const reading = { reading: true };
     open(reading);
     let draft = newDraft(today);
     let note;
     try {
-      const slip = await readPhoto(file);
+      const { slip, left } = await readPhotos(files);
       if (slip) draft = draftWithSlip(draft, slip, store.bets.flatMap((b) => b.legs));
-      note = slipNote(slip, draft);
+      note = slipNote(slip, draft, left);
     } catch (error) {
       console.error(error);
       note = error instanceof ReaderError ? "The slip reader couldn't start. Check you're online and try again, or type the bet in." : "That picture couldn't be opened, so please type the bet in.";

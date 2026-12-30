@@ -1,11 +1,11 @@
 // Keeps a copy of the app on the device, so it opens without a connection. publish.mjs replaces VERSION with a fingerprint
 // of the files, which is how phones notice a new version.
-const VERSION = 'bf23b7a02b20';
+const VERSION = '942d7527622e';
 const CACHE = `bets-${VERSION}`;
 /** The slip reader is large, so it's kept the first time it's used. It has its own number so that app updates don't fetch it again. */
 const READER = 'slip-reader-1';
 const FILES = [
-  './', 'style.css', 'app.js', 'ui.js', 'charts.js', 'form.js', 'domain.js', 'store.js', 'photo.js', 'slip.js', 'manifest.webmanifest',
+  './', 'style.css', 'app.js', 'ui.js', 'charts.js', 'form.js', 'domain.js', 'store.js', 'photo.js', 'slip.js', 'join.js', 'manifest.webmanifest',
   'fonts/barlow_regular.ttf', 'fonts/barlow_semibold.ttf', 'fonts/barlowcondensed_bold.ttf', 'icons/icon-192.png',
 ];
 

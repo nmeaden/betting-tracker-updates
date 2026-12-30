@@ -1,5 +1,6 @@
 // Finds the text in a slip photo, on the phone itself, and hands it to slip.js. The reader is several megabytes, so it's only
 // fetched the first time someone uses it. sw.js keeps it after that.
+import { joinScreens } from './join.js';
 import { addMissed, doubts, pricesWithBadges, readSlip, tickColour, tidyLines } from './slip.js';
 
 /** Widths the reader does well at, which are about those of a phone's screenshot. The rest are for when the first doesn't add up. */
@@ -33,20 +34,29 @@ function drawn(image, wanted) {
   return canvas;
 }
 
-/** Null when the photo doesn't look like a slip. Throws a ReaderError when the reader itself couldn't be fetched or started. */
-export async function readPhoto(file) {
-  const image = await opened(file);
+/**
+ * Reads one bet from a photo of its slip, or from several screenshots that overlap. `slip` is null when they don't look like
+ * one, and `left` is how many screenshots didn't join on to the rest. Throws a ReaderError when the reader itself couldn't be
+ * fetched or started.
+ */
+export async function readPhotos(files) {
+  const images = [];
+  for (const file of files) images.push(await opened(file));
   const worker = await startReader();
   try {
-    // A screenshot is sharpest left at its own size.
-    const { naturalWidth: own } = image;
+    // A screenshot is sharpest left at its own size. Several have to be the same width to join up.
+    const { naturalWidth: own } = images[0];
     const first = own >= 1080 && own <= 1600 ? own : WIDTHS[0];
     let best = null;
     for (const width of [first, ...WIDTHS.filter((w) => Math.abs(w - first) > 50)].slice(0, 3)) {
-      const slip = readSlip(await linesIn(worker, drawn(image, width)));
-      if (!best || doubts(slip) < doubts(best)) best = slip;
+      const screens = [];
+      for (const image of images) screens.push(await linesIn(worker, drawn(image, width)));
+      const { lines, left } = joinScreens(screens);
+      const slip = readSlip(lines);
+      const doubt = doubts(slip) + left * 10;
+      if (!best || doubt < best.doubt) best = { slip, left, doubt };
       // A picture that isn't a slip gets one more look, not two.
-      if (doubts(best) === 0 || (!best && width !== first)) break;
+      if (best.doubt === 0 || (!best.slip && width !== first)) break;
     }
     return best;
   } finally {

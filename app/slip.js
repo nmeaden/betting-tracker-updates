@@ -2,12 +2,12 @@
 // Bet365Reader.kt in the Android app, so change them together. A line is {text, left, top, right, bottom}, in pixels.
 import { RESULTS, decimalOf, isDate, parseMoney, parseOdds } from './domain.js';
 
-const middle = (line) => Math.trunc((line.top + line.bottom) / 2);
-const height = (line) => line.bottom - line.top;
+export const middle = (line) => Math.trunc((line.top + line.bottom) / 2);
+export const height = (line) => line.bottom - line.top;
 const sameRow = (a, b) => Math.abs(middle(a) - middle(b)) < Math.max(height(a), height(b));
 const byTop = (a, b) => a.top - b.top;
 const hasLetter = (text) => /\p{L}/u.test(text);
-const letters = (text) => (text.match(/\p{L}/gu) ?? []).length;
+export const letters = (text) => (text.match(/\p{L}/gu) ?? []).length;
 const whole = (regex) => new RegExp(`^(?:${regex.source})$`, regex.flags);
 const is = (line, word) => line.text.toLowerCase() === word.toLowerCase();
 const startsWith = (line, word) => line.text.toLowerCase().startsWith(word.toLowerCase());
@@ -406,7 +406,7 @@ function sectionsOf(rows) {
 function betFrom({ head, rows, foot, sections }, lines) {
   const [, headStake, kind = '', folds] = (head && HEADING_365.exec(head.text)) ?? [];
   const stake = (headStake ? parseMoney(headStake) : foot && amountFor(rows.filter((l) => l.top >= foot.top), 'Stake')) || null;
-  const returns = foot ? amountFor(rows.filter((l) => l.top >= foot.top), 'To Re') : null;
+  const returns = foot && returnsBeside(foot, rows);
   const product = sections.reduce((total, s) => total * (s.odds ? decimalOf(s.odds) : 1), 1);
   const isPriced = sections.every((s) => s.odds);
   const boost = firstOf(lines, (l) => /(\d{1,3})% WINNINGS BOOST/i.exec(l.text)?.[1]);
@@ -439,15 +439,21 @@ function betFrom({ head, rows, foot, sections }, lines) {
   };
 }
 
+/** What it pays, which is over on the right from the stake, even if "To Return" was misread. */
+function returnsBeside(foot, rows) {
+  const amount = rows.find((l) => l.top >= middle(foot) && l.top < foot.bottom + height(foot) * 3 && l.left > foot.right + height(foot) * 5 && MONEY.test(l.text));
+  return amount ? parseMoney(MONEY.exec(amount.text)[1]) : null;
+}
+
 /** Ticks, dots and team shirts can be read as a symbol, a number, a stray small letter or an O. */
-const withoutIcon = (text) => text.replace(/^(?:[^\p{L}\s]{1,3}|\p{Ll}|O)\s+(?=\p{Lu})/u, '');
+export const withoutIcon = (text) => text.replace(/^(?:[^\p{L}\s]{1,3}|\p{Ll}|O)\s+(?=\p{Lu})/u, '');
 function matchFrom(rows) {
   const teams = rows.map((t) => t.replace(/^\d+%?\s+(?=\p{L}{3})/u, '')).map((t) => t.charAt(0).toUpperCase() + t.slice(1));
   return teams.find((t) => FIXTURE.test(t)) ?? (teams.length === 2 ? teams.join(' v ') : '');
 }
 
 /** Joins text on the same row that sits close together, because a selection and its price can be read separately. */
-function joinRows(lines) {
+export function joinRows(lines) {
   const joined = [];
   // Ticks and team shirts can be read as a stray letter or two.
   for (const line of lines.filter((l) => /\d/.test(l.text) || letters(l.text) > 2).sort((a, b) => a.left - b.left)) {

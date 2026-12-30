@@ -1,5 +1,5 @@
 {
-  "version": "0.8.6",
-  "file": "betting-tracker-0.8.6.apk",
-  "notes": "Reads bet365 slips much better: Bet Builders, winnings boosts, and which legs won or lost. If a screenshot cuts part of the bet off, the app now says so."
+  "version": "0.8.7",
+  "file": "betting-tracker-0.8.7.apk",
+  "notes": "Got a bet too long for one screenshot? Tap \"Start from a photo\", pick up to six screenshots of it, and they're joined into one bet. Make sure the last leg of each one shows at the top of the next."
 }

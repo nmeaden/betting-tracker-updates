@@ -77,9 +77,10 @@ export function draftWithSlip(draft, slip, pastLegs) {
 }
 
 /** What to tell the person once a photo has been read. */
-export function slipNote(slip, draft) {
+export function slipNote(slip, draft, left = 0) {
   if (!slip) return "The slip couldn't be read, so please type it in.";
-  if (slip.isPartial) return 'Only part of this bet is in the picture. Fill in the blanks, remove any leg that shouldn\'t be there, and check the rest.';
+  if (left) return `${left === 1 ? "One screenshot doesn't" : `${left} screenshots don't`} overlap with the rest, so this may not be the whole bet. Go back and pick them again, with the last leg of each one showing at the top of the next.`;
+  if (slip.isPartial) return 'Only part of this bet is in the picture. You can go back and pick several screenshots of it together, or fill in the blanks, remove any leg that shouldn\'t be there, and check the rest.';
   if (draft.legs.some((l) => !l.selection || !l.event || !l.market || !l.sport) || (draft.legs.some((l) => !l.odds) && !hasOnePrice(draft))) {
     return "Filled in from your slip, but some of it wasn't clear. Fill in the blanks and check the rest.";
   }
