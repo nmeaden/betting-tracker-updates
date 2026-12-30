@@ -182,7 +182,7 @@
     },
     {
       "date": "2026-12-30",
-      "note": "Motherwell or draw replaces Brentford's corners. Place by 7:25 PM. The Motherwell price isn't Sky Bet's, so check it.",
+      "note": "Place by 7:25 PM. Pays about 3.64. Prices are Sky Bet's from about 4 PM and can move.",
       "legs": [
         {
           "sport": "Football",
@@ -196,13 +196,13 @@
         },
         {
           "sport": "Football",
-          "event": "Aberdeen v Motherwell",
-          "market": "Double chance",
-          "selection": "Motherwell or draw",
-          "odds": "1.63",
-          "start": "7:45 PM",
-          "chance": 67,
-          "why": "Aberdeen have won only two of nine home league games and lost six. Motherwell have avoided defeat in six of ten away games. The risk is that Aberdeen won 4-0 when they met in September."
+          "event": "Coventry City v Brentford",
+          "market": "Team corners",
+          "selection": "Brentford under 5.5 corners",
+          "odds": "1.83",
+          "start": "7:30 PM",
+          "chance": 64,
+          "why": "Brentford have had five or fewer corners in 12 of 17 league games, and average four. The risk is that Coventry give up more than five a game."
         },
         {
           "sport": "Basketball",
