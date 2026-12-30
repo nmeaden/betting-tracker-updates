@@ -182,17 +182,17 @@
     },
     {
       "date": "2026-12-30",
-      "note": "Place by 7:25 PM. Pays about 3.97. Motherwell or draw replaces Bournemouth most corners. Prices are Sky Bet's from about 4 PM and can move.",
+      "note": "Place by 7:25 PM. Pays about 3.26. Prices are Sky Bet's from about 4 PM and can move.",
       "legs": [
         {
           "sport": "Football",
           "event": "Coventry City v Brentford",
           "market": "Team corners",
-          "selection": "Brentford under 5.5 corners",
-          "odds": "1.83",
+          "selection": "Brentford under 6.5 corners",
+          "odds": "1.50",
           "start": "7:30 PM",
-          "chance": 64,
-          "why": "Brentford have had five or fewer corners in 12 of 17 league games, and average four. The risk is that Coventry give up more than five a game."
+          "chance": 76,
+          "why": "Brentford have had six or fewer corners in 15 of 17 league games, and average four. The risk is Coventry, who give up more than five a game."
         },
         {
           "sport": "Football",
