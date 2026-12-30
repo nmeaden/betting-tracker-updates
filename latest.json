@@ -1,5 +1,5 @@
 {
-  "version": "0.8.8",
-  "file": "betting-tracker-0.8.8.apk",
-  "notes": "A new logo: your bet slip, with three ticks and a chart line. Nothing else changes."
+  "version": "0.8.9",
+  "file": "betting-tracker-0.8.9.apk",
+  "notes": "Reads Sky Bet slips with the stake at the bottom, and Double Chance legs. One misread letter no longer loses a leg."
 }

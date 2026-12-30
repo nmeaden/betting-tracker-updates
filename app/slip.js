@@ -28,14 +28,14 @@ const LEG_PRICE = /^(.*?)@?\s*(\d{1,3}[.,]\d{2}|\d{1,3}\/\d{1,3}|evens)$/i;
 /** Buttons, dates and other text on a slip that is never part of a leg. */
 const NOISE = whole(/(re-?use selections?|(show|hide) selection info|share|edit( bet)?|(watch )?live|in-?play|enter stake|odds|(today|tomorrow|mon|tue|wed|thu|fri|sat|sun)\b.{0,20}|\d{1,2} [a-z]{3,9}( \d{4})?( at)?( \d{1,2}:\d{2})?)/i);
 /** Prices next to these words are money or totals, not a leg. */
-const NOT_A_LEG = /£|\b(returns?|stake|odds|cash ?out|fold|treble|double)\b/i;
+const NOT_A_LEG = /£|\b(returns?|stake|odds|cash ?out|fold|treble|double(?!\s+chance))\b/i;
 const MARKET_WORDS = /\b(result|winner|score|scorer|goals?|handicap|total|over|under|chance|draw no bet|money ?line|spread|points|betting|sets?|180s?|checkout|touchdown|corners|cards|half)\b/i;
 const MONEY = /(\d[\d,]*\.\d{2})$/;
 const DATE = /(\d{1,2})\s*([A-Za-z]{3,9})\s*(\d{4})/;
 const FIXTURE = /\s(@|v|vs)\s+(?=\d*[a-z])/i;
 const SCORE_OR_CLOCK = whole(/(FT|HT|AET|Pens|Q\d|OT|\d{1,3}['’)]|\d{1,3}|\d{1,2}:\d{2}.*)/i);
 const FOLD = whole(/(\d{1,2})[ -]?folds?\b.*/i);
-const FOOTER = whole(/(Bet ID|Placed|Settled|Cash ?Out|Potential Returns|\d{1,2}[ -]?Folds?|Treble|Double)\b.*/i);
+const FOOTER = whole(/(Bet ID|Placed|Settled|Cash ?Out|Potential Returns|\d{1,2}[ -]?Folds?|Treble|Double(?!\s+Chance))\b.*/i);
 
 /** Reads a Sky Bet or bet365 slip. Null when it doesn't look like either. Anything unclear is left out for the person to fill in. */
 export function readSlip(lines) {
@@ -65,7 +65,7 @@ const PRICE_AT_END = /^(.*?)(?:^|\s)(\d{1,3}[.,]\d{2}|\d{1,3}\/\d{1,3}|evens)(?:
 /**
  * Each leg is its selection, then "Market - Match", which can carry on underneath, with the price over on the right. So
  * between two of those middle lines, the last line is the next selection and any before it finish the match. Null when the
- * legs have no prices, as in a BuildABet. The Android app doesn't have this one yet.
+ * legs have no prices, as in a BuildABet.
  */
 function readBetslip(sorted) {
   // Once a bet is placed its prices are written "@ 1.91", and it's laid out differently.
@@ -91,20 +91,26 @@ function readBetslip(sorted) {
     const cut = dashes(line.text).at(-1);
     return cut !== undefined && FIXTURE.test(` ${line.text.slice(cut.index + cut[0].length)} ${lines[i + 1]?.text ?? ''}`);
   };
+  const isEnd = (line) => FOOTER.test(line.text) || foldSize(line.text) !== null || NOT_A_LEG.test(line.text);
   const details = lines.flatMap((line, i) => (isDetail(line, i) ? [i] : []));
   if (!details.length) return null;
-  const isEnd = (line) => FOOTER.test(line.text) || foldSize(line.text) !== null || NOT_A_LEG.test(line.text);
+  // A price that belongs to none of those is a leg whose middle line had its dash or "v" misread. It's under the selection.
+  const isTaken = (line) => details.some((at) => at > 0 && middle(line) >= lines[at - 1].top && middle(line) <= lines[at].bottom + height(lines[at]));
+  for (const line of prices.filter((l) => !isTaken(l))) {
+    const at = lines.findIndex((l) => sameRow(l, line) && !isEnd(l)) + 1;
+    if (at > 0 && at < lines.length && !isEnd(lines[at]) && !details.includes(at) && !details.includes(at - 1)) details.push(at);
+  }
+  details.sort((a, b) => a - b);
   let end = lines.findIndex((line, i) => i > details.at(-1) && isEnd(line));
   if (end < 0) end = lines.length;
   const legs = details.map((at, i) => {
     const selection = lines[at - 1];
     const next = details[i + 1] ?? end + 1;
-    const cut = dashes(lines[at].text).at(-1);
-    const match = [lines[at].text.slice(cut.index + cut[0].length), ...lines.slice(at + 1, next - 1).map((l) => l.text)].join(' ').trim();
     if (!selection || (i > 0 && at - 1 === details[i - 1])) return null;
     const until = lines[next - 1]?.top ?? Infinity;
-    const market = marketFrom(lines[at].text.slice(0, cut.index), selection.text);
-    const event = FIXTURE.test(match) ? match : match.replace(LOST_AT, ' @ ');
+    const [marketText, match] = marketAndMatch(lines[at].text);
+    const market = marketFrom(marketText, selection.text);
+    const event = withVersus([match, ...lines.slice(at + 1, next - 1).map((l) => l.text)].join(' ').trim());
     return {
       selection: selection.text, market, event, odds: prices.find((l) => middle(l) >= selection.top && middle(l) < until)?.odds ?? null,
       result: 'PENDING', sport: guessSport(event, market, `${market} ${selection.text}`),
@@ -120,6 +126,24 @@ function readBetslip(sorted) {
     legs, expectedLegs: Math.max(legs.length, foldSize(lines[end]?.text ?? '') ?? 0), totalOdds,
     stakePence: amountFor(sorted, 'Stake') || worked || null, placed: placedOn(sorted), cashOutPence: null, bookmaker: null,
   };
+}
+
+const MARKET_FIRST = /^(double chance|(?:full time|match) result|draw no bet|both teams to score|win match(?: including overtime)?|to (?:score|record) \d+\+ \w+)\W+/i;
+
+/** Splits "Double Chance - Aberdeen v Motherwell", even when the dash was missed or read as something else. */
+function marketAndMatch(text) {
+  const cut = dashes(text).at(-1) ?? /\s[~=_.•·|]\s/.exec(text) ?? null;
+  if (cut) return [text.slice(0, cut.index), text.slice(cut.index + cut[0].length)];
+  const known = MARKET_FIRST.exec(text);
+  if (known) return [known[1], text.slice(known[0].length)];
+  return FIXTURE.test(text) ? ['', text] : [text, ''];
+}
+
+/** Puts back a "v" or "@" that was misread, or run together with a team's name. */
+function withVersus(match) {
+  if (FIXTURE.test(match)) return match;
+  for (const lost of [/\s[yuw]\s(?=\p{Lu})/iu, /\sv(?=\p{Lu})/u, /(?<=\p{Ll})v\s(?=\p{Lu})/u]) if (lost.test(match)) return match.replace(lost, ' v ');
+  return match.replace(LOST_AT, ' @ ');
 }
 
 /** Player markets name the player again: "Dalton Kincaid - Receiving Yds". */
