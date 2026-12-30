@@ -182,18 +182,8 @@
     },
     {
       "date": "2026-12-30",
-      "note": "Place by 7 PM. Pays about 3.40. The Queen price is an estimate and the others aren't Sky Bet's, so check them. If Sky Bet doesn't offer Queen 4+ rebounds, use Phoenix Suns to win instead.",
+      "note": "Place by 7:30 PM. Pays about 3.59. The Suns replace the darts leg. The Queen price is an estimate and the others aren't Sky Bet's, so check them.",
       "legs": [
-        {
-          "sport": "Darts",
-          "event": "Ross Smith v Stephen Bunting",
-          "market": "Match winner",
-          "selection": "Ross Smith to win",
-          "odds": "1.58",
-          "start": "7:15 PM",
-          "chance": 72,
-          "why": "Smith has averaged 99, 102 and 103 in this tournament. Bunting has averaged 86, 93 and 98. The risk is that Bunting has won six of their last ten meetings."
-        },
         {
           "sport": "Football",
           "event": "Aberdeen v Motherwell",
@@ -213,6 +203,16 @@
           "start": "12 AM",
           "chance": 87,
           "why": "Queen has had four or more rebounds in 32 of 34 games. Detroit give up more rebounds than most teams. The risk is short minutes, as he usually comes off the floor after 15 to 25."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Philadelphia 76ers at Phoenix Suns",
+          "market": "Match winner",
+          "selection": "Phoenix Suns to win",
+          "odds": "1.67",
+          "start": "2 AM",
+          "chance": 63,
+          "why": "Philadelphia played last night, and LeBron James and Joel Embiid have each missed four of five second nights this season. The risk is that Phoenix have lost nine of 17 at home."
         }
       ]
     }
