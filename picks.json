@@ -182,7 +182,7 @@
     },
     {
       "date": "2026-12-30",
-      "note": "New version built from the Premier League games. Place between 7:00 and 7:25 PM, once Villa's line-up is out. Prices are estimates, so check Sky Bet's.",
+      "note": "Brentford's corners replace Manzambi, whose price was too short. Place by 7:25 PM. Prices aren't Sky Bet's, so check them.",
       "legs": [
         {
           "sport": "Football",
@@ -196,13 +196,13 @@
         },
         {
           "sport": "Football",
-          "event": "Aston Villa v Liverpool",
-          "market": "Player to be fouled",
-          "selection": "Johan Manzambi to be fouled 2+ times",
-          "odds": "1.60",
-          "start": "8:15 PM",
-          "chance": 70,
-          "why": "Manzambi has been fouled at least twice in 12 of his 13 league starts. Liverpool commit more fouls than most teams. The risk is that he is often taken off late on."
+          "event": "Coventry City v Brentford",
+          "market": "Team corners",
+          "selection": "Brentford under 5.5 corners",
+          "odds": "1.74",
+          "start": "7:30 PM",
+          "chance": 64,
+          "why": "Brentford have had five or fewer corners in 12 of 17 league games, and average four. The risk is that Coventry give up more than five a game."
         },
         {
           "sport": "Basketball",
