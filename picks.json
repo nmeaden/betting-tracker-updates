@@ -182,17 +182,17 @@
     },
     {
       "date": "2026-12-30",
-      "note": "Place by 7:25 PM. Pays about 3.26. Prices are Sky Bet's from about 4 PM and can move.",
+      "note": "Line-up check at 6:35 PM, then place by 7:25 PM. Pays about 3.32. Bournemouth most corners replaces Brentford's corners. Prices are Sky Bet's from about 4 PM and can move.",
       "legs": [
         {
           "sport": "Football",
-          "event": "Coventry City v Brentford",
-          "market": "Team corners",
-          "selection": "Brentford under 6.5 corners",
-          "odds": "1.50",
+          "event": "Crystal Palace v Bournemouth",
+          "market": "Most corners",
+          "selection": "Bournemouth most corners",
+          "odds": "1.53",
           "start": "7:30 PM",
-          "chance": 76,
-          "why": "Brentford have had six or fewer corners in 15 of 17 league games, and average four. The risk is Coventry, who give up more than five a game."
+          "chance": 73,
+          "why": "Palace usually play a back three and sit deep, giving up 7.6 corners a league game. Bournemouth have won the corner count in 11 of 14 games against back threes since last season. The risk is Palace changing shape."
         },
         {
           "sport": "Football",
