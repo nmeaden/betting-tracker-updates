@@ -1,5 +1,5 @@
 {
-  "version": "0.8.4",
-  "file": "betting-tracker-0.8.4.apk",
-  "notes": "Say how sure you are of each bet, and see how good your instincts are in the Report tab. Older bets can be rated too. Update all your devices together, because one still on an older version stops syncing once a bet is rated."
+  "version": "0.8.5",
+  "file": "betting-tracker-0.8.5.apk",
+  "notes": "Add old bets in bulk: tap \"Add old bets from photos\" on the Bets tab, or share several slip screenshots to the app at once, with one bet in each. Bets you share as a picture now leave the money out unless you switch it on."
 }
