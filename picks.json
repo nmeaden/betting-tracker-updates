@@ -179,6 +179,42 @@
           "why": "Randle has reached 20 in 22 of 32 games and in 7 of his last 10. The risk is the matchup: he scored 10 in 22 minutes against Portland on 21 December."
         }
       ]
+    },
+    {
+      "date": "2026-12-30",
+      "note": "Place by 7 PM. Pays about 3.40. The Queen price is an estimate and the others aren't Sky Bet's, so check them. If Sky Bet doesn't offer Queen 4+ rebounds, use Phoenix Suns to win instead.",
+      "legs": [
+        {
+          "sport": "Darts",
+          "event": "Ross Smith v Stephen Bunting",
+          "market": "Match winner",
+          "selection": "Ross Smith to win",
+          "odds": "1.58",
+          "start": "7:15 PM",
+          "chance": 72,
+          "why": "Smith has averaged 99, 102 and 103 in this tournament. Bunting has averaged 86, 93 and 98. The risk is that Bunting has won six of their last ten meetings."
+        },
+        {
+          "sport": "Football",
+          "event": "Aberdeen v Motherwell",
+          "market": "Double chance",
+          "selection": "Motherwell or draw",
+          "odds": "1.63",
+          "start": "7:45 PM",
+          "chance": 67,
+          "why": "Aberdeen have won only two of nine home league games and lost six. Motherwell have avoided defeat in six of ten away games. The risk is that Aberdeen won 4-0 when they met in September."
+        },
+        {
+          "sport": "Basketball",
+          "event": "New Orleans Pelicans at Detroit Pistons",
+          "market": "Player rebounds",
+          "selection": "Derik Queen 4+ rebounds",
+          "odds": "1.32",
+          "start": "12 AM",
+          "chance": 87,
+          "why": "Queen has had four or more rebounds in 32 of 34 games. Detroit give up more rebounds than most teams. The risk is short minutes, as he usually comes off the floor after 15 to 25."
+        }
+      ]
     }
   ]
 }
