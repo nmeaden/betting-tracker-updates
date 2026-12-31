@@ -218,17 +218,27 @@
     },
     {
       "date": "2026-12-31",
-      "note": "Early pick, to be rechecked in the morning. Place by 8:45 PM. Pays about 3.4. The two player prices are estimates until the lines open, so check them.",
+      "note": "Early pick, to be rechecked by midday. Place by 7:45 PM. Pays about 3.9. Prices are from US sites, so check them against your bookmaker.",
       "legs": [
         {
           "sport": "Basketball",
+          "event": "Milwaukee Bucks at Atlanta Hawks",
+          "market": "Handicap",
+          "selection": "Atlanta Hawks -3.5",
+          "odds": "1.43",
+          "start": "8 PM",
+          "chance": 73,
+          "why": "Milwaukee have lost 15 of 17 away games by four or more, and Rollins and Kuzma are out. The risk is that Atlanta are without Jalen Johnson and only beat Chicago by one on Tuesday."
+        },
+        {
+          "sport": "Basketball",
           "event": "Denver Nuggets at Minnesota Timberwolves",
-          "market": "Player points",
-          "selection": "Jaden McDaniels 15+ points",
-          "odds": "1.50",
+          "market": "Handicap",
+          "selection": "Minnesota Timberwolves +5.5",
+          "odds": "1.56",
           "start": "9 PM",
-          "chance": 72,
-          "why": "McDaniels scored 25 in Denver on Monday and has 22 or more in all three games since Kuminga got hurt. Denver are short of forwards to guard him. The risk is a quiet night, as he missed 15 in four of his last ten."
+          "chance": 70,
+          "why": "Minnesota have won or lost by five or fewer in 25 of 30 games without Edwards, and won by 12 in Denver on Monday. The risk is that Denver travel well and Minnesota have lost their last four at home."
         },
         {
           "sport": "Basketball",
@@ -239,16 +249,6 @@
           "start": "1 AM",
           "chance": 65,
           "why": "Miami have lost four in a row and struggle away. The Thunder have won seven of nine and have Gilgeous-Alexander back. The risk is that Holmgren and Jalen Williams are still out."
-        },
-        {
-          "sport": "Basketball",
-          "event": "Los Angeles Lakers at New Orleans Pelicans",
-          "market": "Player rebounds",
-          "selection": "Derik Queen 4+ rebounds",
-          "odds": "1.30",
-          "start": "1 AM",
-          "chance": 84,
-          "why": "Queen had four or more rebounds in 32 of 34 games before Wednesday, and had 10 and 7 against the Lakers. The risk is short minutes on the second night running."
         }
       ]
     }
