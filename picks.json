@@ -218,14 +218,14 @@
     },
     {
       "date": "2026-12-31",
-      "note": "Place by 7:45 PM. Pays about 3.5. The Daniels and Thunder prices are from US sites, so check them.",
+      "note": "Place by 7:45 PM. Pays about 3.2.",
       "legs": [
         {
           "sport": "Basketball",
           "event": "Milwaukee Bucks at Atlanta Hawks",
           "market": "Player rebounds",
           "selection": "Dyson Daniels 8+ rebounds",
-          "odds": "1.59",
+          "odds": "1.50",
           "start": "8 PM",
           "chance": 72,
           "why": "Daniels has had eight or more in 9 of 11 games without Jalen Johnson, and the Bucks give up the second most rebounds in the league. The risk is a big Hawks win cutting his minutes."
@@ -235,7 +235,7 @@
           "event": "Miami Heat at Oklahoma City Thunder",
           "market": "Match winner",
           "selection": "Oklahoma City Thunder win",
-          "odds": "1.75",
+          "odds": "1.73",
           "start": "1 AM",
           "chance": 65,
           "why": "Miami have lost four in a row and struggle away. The Thunder have won seven of nine and have Gilgeous-Alexander back. The risk is that Holmgren and Jalen Williams are still out."
