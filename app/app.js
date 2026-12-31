@@ -2,7 +2,7 @@ import {
   ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, formatDate, formatMoney,
   instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
   percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, statusOf,
-  strikeRateTrend, summarise, todayHere, weekReport, writeReport,
+  strikeRateTrend, summarise, todayHere, weekReport, winningsLines, writeReport,
 } from './domain.js';
 import { barChart, fanChart, legBars, lineChart, miniBars, miniFan, miniLine, outcomeChart, resultStrip } from './charts.js';
 import { BackupError, Store, fromBackup, toBackup, toCsv } from './store.js';
@@ -371,7 +371,7 @@ function overview() {
   return [
     h('header', { class: 'headline' }, chips('Headline', { PROFIT: 'Total profit', WINNINGS: 'Total winnings' }, (v) => (v === 'WINNINGS') === winnings, (v) => { if (change(() => store.set('headline', v))) draw(); }, { oneRow: true }),
       h('div', { class: 'hero' }, winnings ? formatMoney(s.returnedPence) : formatMoney(s.profitPence, true)),
-      h('p', { class: 'muted' }, `${winnings ? 'Stakes included, from' : `${formatMoney(s.stakedPence)} staked on`} ${plural(s.settled, 'bet')}`)),
+      h('p', { class: 'muted lines' }, winnings ? winningsLines(shown).join('\n') : `${formatMoney(s.stakedPence)} staked on ${plural(s.settled, 'bet')}`)),
     installCard(), top, filterBar(shown.length),
     h('div', { class: 'tiles' }, tile('Strike rate', percent(s.strikeRate), `${s.won} of ${s.won + s.lost} won`), tile('Break even', percent(breakEven), 'at your odds'), tile('Return', percent(s.returnOnStake), 'on stake')),
     chips('Chart', CHARTS, (v) => v === ui.chart, (chart) => set({ chart }), { oneRow: true }),

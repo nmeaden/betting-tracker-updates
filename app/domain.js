@@ -175,6 +175,22 @@ export function summarise(bets) {
   };
 }
 
+/**
+ * Where the total winnings came from, one line each. A lost bet pays nothing back, so its stake is never in here, and
+ * cash outs and refunds are named apart from wins.
+ */
+export function winningsLines(bets) {
+  const won = bets.filter(isWon);
+  const paid = (status) => sum(bets.filter((b) => statusOf(b) === status), returned);
+  const [cashedOut, refunded] = [paid('CASHED_OUT'), paid('VOID')];
+  return [
+    won.length ? `${formatMoney(sum(won, profit))} won + ${formatMoney(sum(won, (b) => b.stakePence))} stakes back` : null,
+    won.length ? `from ${plural(won.length, 'winning bet')}` : 'No winning bets yet',
+    cashedOut ? `+ ${formatMoney(cashedOut)} cashed out` : null,
+    refunded ? `+ ${formatMoney(refunded)} refunded on void bets` : null,
+  ].filter(Boolean);
+}
+
 /** The strike rate that would exactly break even at the prices taken. */
 export function breakEvenRate(bets) {
   const decided = bets.filter(isDecided);

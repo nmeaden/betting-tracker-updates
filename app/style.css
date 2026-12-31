@@ -29,6 +29,7 @@ strong { font-weight: 600; }
 .big { font-size: 28px; }
 .hero { font-size: 68px; line-height: 1.05; }
 .headline { padding-bottom: 12px; }
+.lines { white-space: pre-line; }
 .headline p + p { margin-top: 8px; }
 .muted, .small { color: var(--muted); }
 .small { font-size: 14px; line-height: 1.3; }

@@ -1,5 +1,5 @@
 {
-  "version": "0.8.12",
-  "file": "betting-tracker-0.8.12.apk",
-  "notes": "The Report is easier to read. Each page now gives its answer and a line or two in plain words, and the charts have short labels."
+  "version": "0.8.13",
+  "file": "betting-tracker-0.8.13.apk",
+  "notes": "Total winnings now shows what makes it up: what your winning bets won, plus the stakes that came back with them. Stakes you lost were never included."
 }
