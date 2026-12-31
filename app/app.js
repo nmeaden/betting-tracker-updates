@@ -1,6 +1,6 @@
 import {
   ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, formatDate, formatMoney,
-  instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
+  instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
   percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, winningsLines, writeReport,
 } from './domain.js';
@@ -349,9 +349,9 @@ function chartBody(shown, breakEven) {
 function projectionCard() {
   const p = project(store.bets, today);
   if (!p) return panel(heading('Projection'), h('p', { class: 'muted' }, `This starts after ${PROJECTION_MINIMUM} won or lost bets. You have ${store.bets.filter(isDecided).length}.`));
-  const column = (label, e) => h('div', {}, small(label), h('div', { class: 'big' }, formatMoney(e.expectedPence, true)), small(`Likely ${formatMoney(e.lowPence, true)} to ${formatMoney(e.highPence, true)}`));
+  const column = (label, e) => h('div', {}, small(label), h('div', { class: 'big' }, formatMoney(e.expectedPence, true)), small(keepSigns(`Likely ${formatMoney(e.lowPence, true)} to ${formatMoney(e.highPence, true)}`)));
   return panel(heading('Projection'), row(column('Next 30 days', p.next30Days), column("This month's finish", p.thisMonth)),
-    small(`Worked out from your last ${plural(p.basedOn, 'bet')} and the odds you take. The Report shows it in full.`));
+    small(keepSigns(`${paceNote(p)}, as in your last ${plural(p.basedOn, 'bet')}. Normal for your odds over 30 days: ${formatMoney(p.next30Days.oddsPence, true)}.`)));
 }
 
 function overview() {
@@ -442,7 +442,7 @@ function outlookCards(p) {
   const plus = (pence) => total + pence / 100;
   const ahead = Array.from({ length: length + 1 }, (_, i) => {
     const e = p.estimate(i);
-    return { date: addDays(today, i), value: plus(e.expectedPence), outer: [plus(e.lowPence), plus(e.highPence)], inner: [plus(e.innerLowPence), plus(e.innerHighPence)], estimate: e };
+    return { date: addDays(today, i), value: plus(e.expectedPence), odds: plus(e.oddsPence), outer: [plus(e.lowPence), plus(e.highPence)], inner: [plus(e.innerLowPence), plus(e.innerHighPence)], estimate: e };
   });
   const points = [...past, ...ahead];
   const now = past.length;
@@ -453,9 +453,9 @@ function outlookCards(p) {
     const point = points[selected ?? points.length - 1];
     const e = point.estimate;
     return [
-      fanChart(chartWidth(), points, now, axisPounds, selected, pick, `Total profit, ${pounds(total)} now and most likely between ${range(last.outer)} by ${dayAndMonth(last.date)}`),
-      keys(['past', 'So far'], ['mid', 'Average'], ['inner', 'Most likely'], ['outer', 'Likely']),
-      e?.bets ? detail(range(point.outer), `8 in 10 chance your total is in this range on ${dayAndMonth(point.date)}. Average: ${pounds(point.value)}.`)
+      fanChart(chartWidth(), points, now, axisPounds, selected, pick, `Total profit, ${pounds(total)} now ${pounds(last.value)} by ${dayAndMonth(last.date)} at your win rate, or ${pounds(last.odds)} at the rate normal for your odds`),
+      keys(['past', 'So far'], ['mid', 'At your win rate'], ['odds', 'Normal for your odds'], ['inner', 'Most likely'], ['outer', 'Likely']),
+      e?.bets ? detail(`${pounds(point.value)} at your win rate`, `Likely ${range(point.outer)} on ${dayAndMonth(point.date)}.`, `Normal for your odds: ${pounds(point.odds)}.`)
         : detail(pounds(point.value), `Total profit, ${formatDate(point.date, today)}`),
     ];
   });
@@ -473,18 +473,16 @@ function outlookCards(p) {
   });
 
   const fact = (label, value) => h('div', { class: 'spread fact' }, h('span', { class: 'muted' }, label), h('strong', {}, value));
-  const likeliest = outcomes.reduce((best, o) => (o.chance > best.chance ? o : best));
   return [
     panel(heading('Your total from here'), picker, h('div', { class: 'steady' }, fan)),
-    panel(heading(`Wins from your next ${plural(end.bets, 'bet')}`), bars,
-      h('p', {}, `Most likely: ${plural(likeliest.wins, 'win')}. ${needed ? `You need ${needed.wins} to make money (${chanceText(end.chanceUp)} chance).` : "Even winning them all wouldn't make money."}`)),
+    panel(heading(`Wins from your next ${plural(end.bets, 'bet')}`), small(`${paceNote(p)}.`), bars,
+      h('p', {}, `At your win rate: about ${Math.round(end.bets * p.strikeRate)}. Normal for your odds: about ${Math.round(end.bets * p.oddsRate)}. ${needed ? `You need ${needed.wins} to make money.` : "Even winning them all wouldn't make money."}`)),
     panel(heading("How it's worked out"),
       fact(`Won in your last ${plural(p.basedOn, 'bet')}`, `${p.won} (${percent(p.strikeRate)})`),
-      fact('Usual win rate at your odds', percent(p.oddsRate)),
-      fact('Win rate used in this forecast', percent(p.rate)),
+      fact('Normal win rate for your odds', percent(p.oddsRate)),
       fact('Your average stake', formatMoney(p.stakePence)),
       fact('Bets you place a day', p.perDay.toFixed(1)),
-      small("Mostly based on your odds, as that's a fairer guide than a few results. The bookmaker's cut, about 5% a leg, pulls the average down.")),
+      small("The normal rate allows for the bookmaker's cut, about 5% a leg. Results usually drift towards it as you place more bets.")),
   ];
 }
 
@@ -551,9 +549,9 @@ function reportParts() {
     const total = bets.reduce((all, b) => all + profit(b), 0);
     const e = p.next30Days;
     parts.push({
-      id: 'ahead', title: 'Where could this go?', answer: e.bets ? `${wholePounds(total + e.lowPence)} to ${wholePounds(total + e.highPence)}` : 'No recent bets', note: every ?? 'Likely total in 30 days', long: true,
+      id: 'ahead', title: 'Where could this go?', answer: e.bets ? `${wholePounds(total + e.lowPence)} to ${wholePounds(total + e.highPence)}` : 'No recent bets', note: `${paceNote(p)}, in 30 days`, long: true,
       picture: (w) => miniFan(w, runningProfit(bets).slice(-15).map((x) => x.value), Array.from({ length: 7 }, (_, i) => p.estimate(i * 5)).map((x) => [x.lowPence, x.highPence].map((v) => (total + v) / 100))),
-      lead: e.bets ? aheadLines(total) : [],
+      lead: e.bets ? aheadLines(total, p) : [],
       body: () => outlookCards(p),
     });
   } else parts.push({ id: 'ahead', title: 'Where could this go?', ...waiting(allDecided) });

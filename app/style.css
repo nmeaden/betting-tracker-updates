@@ -146,6 +146,7 @@ progress { width: 100%; accent-color: var(--accent); }
 
 /* The fan is neutral, because nobody knows yet whether it's a win or a loss. */
 .chart .fan { fill: var(--muted); opacity: .24; }
+.chart .odds { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 0.1 5; stroke-linecap: round; }
 .chart .middle { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .chart .marker.ahead { fill: var(--ink); }
 .chart.still { cursor: default; }
@@ -153,6 +154,7 @@ progress { width: 100%; accent-color: var(--accent); }
 .keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
 .key::before { content: ''; display: inline-block; width: 14px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; }
 .key.past::before { height: 2px; vertical-align: 4px; background: var(--accent); }
+.key.odds::before { height: 0; vertical-align: 4px; border-top: 2px dotted var(--muted); border-radius: 0; }
 .key.mid::before { height: 0; vertical-align: 4px; border-top: 2px dashed var(--ink); border-radius: 0; }
 .key.inner::before { background: color-mix(in srgb, var(--muted) 42%, var(--card)); }
 .key.outer::before { background: color-mix(in srgb, var(--muted) 24%, var(--card)); }

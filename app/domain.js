@@ -257,11 +257,6 @@ export function niceTicks(min, max, target = 4) {
 
 export const PROJECTION_WINDOW = 30;
 export const PROJECTION_MINIMUM = 5;
-/**
- * How many bets' worth of say the odds get beside the recent results. Few people beat the odds by much and thirty bets are
- * mostly luck, so a lucky run mustn't promise a profit and an unlucky one mustn't promise a loss.
- */
-const ODDS_WEIGHT = 100;
 /** A bookmaker's price is about 5% short of fair on each leg. This is a usual figure, not one read from any slip. */
 const FAIR_SHARE = 0.95;
 const RUN_STRETCH = 30;
@@ -294,7 +289,7 @@ function winsAt(chances, share) {
   return chances.length - 1;
 }
 
-/** Rolls the last 30 won or lost bets forward at the recent pace. Null until there are 5 of them. */
+/** Rolls the last 30 won or lost bets forward at the same win rate and pace, with what the odds would expect to compare. Null until there are 5 of them. */
 export function project(bets, today) {
   const recent = inOrder(bets.filter((b) => isDecided(b) && b.date <= today)).slice(-PROJECTION_WINDOW);
   if (recent.length < PROJECTION_MINIMUM) return null;
@@ -303,8 +298,6 @@ export function project(bets, today) {
   const stake = average(recent.map((b) => b.stakePence));
   const payout = average(recent.map((b) => b.stakePence * betDecimal(b)));
   const fair = oddsRate(recent);
-  const a = won + fair * ODDS_WEIGHT;
-  const b = n - won + (1 - fair) * ODDS_WEIGHT;
 
   const placed = bets.filter((x) => x.date <= today && x.date > addDays(today, -30));
   const firstDay = placed.map((x) => x.date).sort()[0];
@@ -314,14 +307,14 @@ export function project(bets, today) {
   /** What `days` more days add to the profit made so far. Open bets are counted, because they will settle too. */
   const estimate = (days) => {
     const count = days === 0 ? 0 : Math.round(days * perDay) + open;
-    const chances = winChances(count, a, b);
+    // Half a win and half a loss keep the range open when every recent bet went the same way.
+    const chances = winChances(count, won + 0.5, n - won + 0.5);
     const change = (wins) => Math.round(wins * payout - count * stake);
     const at = (share) => change(winsAt(chances, share));
     return {
-      bets: count, stakedPence: Math.round(count * stake), expectedPence: change((count * a) / (a + b)),
+      bets: count, stakedPence: Math.round(count * stake), expectedPence: change((count * won) / n), oddsPence: change(count * fair),
       lowPence: at(0.1), innerLowPence: at(0.25), innerHighPence: at(0.75), highPence: at(0.9),
       outcomes: chances.map((chance, wins) => ({ wins, chance, profitPence: change(wins) })),
-      chanceUp: sum(chances.map((chance, wins) => (change(wins) > 0 ? chance : 0)), (x) => x),
     };
   };
 
@@ -330,7 +323,7 @@ export function project(bets, today) {
   const month = estimate(daysLeft);
   const soFar = sum(bets.filter((x) => x.date.slice(0, 7) === today.slice(0, 7)), profit);
   return {
-    basedOn: n, won, strikeRate: won / n, isEarly: n < PROJECTION_WINDOW, oddsRate: fair, rate: a / (a + b), perDay,
+    basedOn: n, won, strikeRate: won / n, isEarly: n < PROJECTION_WINDOW, oddsRate: fair, perDay,
     stakePence: Math.round(stake), daysLeft, estimate,
     next30Days: estimate(30),
     thisMonth: { ...month, expectedPence: soFar + month.expectedPence, lowPence: soFar + month.lowPence, highPence: soFar + month.highPence },
@@ -383,10 +376,14 @@ export function runLines(r) {
   return [`${reading} It doesn't mean a win is due.`, stakes].filter(Boolean);
 }
 
+/** What the forecast rests on, for a tile. */
+export const paceNote = (p) => (p.won ? `If you keep winning ${percent(p.strikeRate)}` : 'If you keep losing');
+
 /** What the forecast says. `total` is the profit so far. */
-export function aheadLines(total) {
+export function aheadLines(total, p) {
   const standing = total > 0 ? `${formatMoney(total)} up` : total < 0 ? `${formatMoney(-total)} down` : 'level';
-  return [`You're ${standing} now. This is where you could end up if you keep betting the same way.`];
+  return [`You're ${standing} now. You've won ${p.won || 'none'} of your last ${p.basedOn} bets, and this carries on at that rate.`,
+    p.isEarly && `${p.basedOn} bets is a small sample, so expect it to move around.`].filter(Boolean);
 }
 
 // ---- Filters ----

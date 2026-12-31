@@ -95,7 +95,7 @@ export function barChart(width, points, format, selected, onSelect, description)
 
 /** Profit so far, then a fan of where it could go. Points from `now` on carry `outer` and `inner` ranges. */
 export function fanChart(width, points, now, format, selected, onSelect, description) {
-  const values = points.flatMap((p) => [p.value, ...(p.outer ?? [])]);
+  const values = points.flatMap((p) => [p.value, p.odds ?? p.value, ...(p.outer ?? [])]);
   const plot = plotFor(width, niceTicks(Math.min(...values), Math.max(...values)), format);
   const first = dayNumber(points[0].date);
   const xs = points.map((p) => plot.left + ((dayNumber(p.date) - first) / (dayNumber(points.at(-1).date) - first)) * (plot.right - plot.left));
@@ -110,6 +110,7 @@ export function fanChart(width, points, now, format, selected, onSelect, descrip
     h('path', { d: band('outer'), class: 'fan' }), h('path', { d: band('inner'), class: 'fan' }),
     h('line', { x1: xs[now], x2: xs[now], y1: plot.top, y2: plot.bottom, class: 'grid' }),
     h('path', { d: line(points.slice(0, now + 1).map(spot)), class: 'series' }),
+    h('path', { d: line(ahead.map((p) => [p.x, plot.y(p.odds)])), class: 'odds' }),
     h('path', { d: line(ahead.map((p) => [p.x, plot.y(p.value)])), class: 'middle' }),
     selected != null && h('line', { x1: xs[at], x2: xs[at], y1: plot.top, y2: plot.bottom, class: 'zero' }),
     h('circle', { cx: xs[at], cy: plot.y(points[at].value), r: 5, class: at > now ? 'marker ahead' : 'marker' }));

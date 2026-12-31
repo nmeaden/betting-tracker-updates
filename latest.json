@@ -1,5 +1,5 @@
 {
-  "version": "0.8.13",
-  "file": "betting-tracker-0.8.13.apk",
-  "notes": "Total winnings now shows what makes it up: what your winning bets won, plus the stakes that came back with them. Stakes you lost were never included."
+  "version": "0.8.14",
+  "file": "betting-tracker-0.8.14.apk",
+  "notes": "The projection now follows your recent win rate. A dotted line shows what's normal for your odds, to compare."
 }
