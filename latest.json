@@ -1,5 +1,5 @@
 {
-  "version": "0.8.10",
-  "file": "betting-tracker-0.8.10.apk",
-  "notes": "Switch the big figure on the Overview between total profit and total winnings, stakes included. There's also a short page on why the app is worth using, in the three-dot menu."
+  "version": "0.8.11",
+  "file": "betting-tracker-0.8.11.apk",
+  "notes": "The Report is now a set of tiles. Each one asks a question and shows the answer, and tapping it opens the charts and detail. There's a new visual projection, and a page on whether a losing run is normal."
 }

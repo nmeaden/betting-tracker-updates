@@ -241,42 +241,137 @@ export function niceTicks(min, max, target = 4) {
 
 export const PROJECTION_WINDOW = 30;
 export const PROJECTION_MINIMUM = 5;
-const EIGHT_IN_TEN = 1.2816;
+/**
+ * How many bets' worth of say the odds get beside the recent results. Few people beat the odds by much and thirty bets are
+ * mostly luck, so a lucky run mustn't promise a profit and an unlucky one mustn't promise a loss.
+ */
+const ODDS_WEIGHT = 100;
+/** A bookmaker's price is about 5% short of fair on each leg. This is a usual figure, not one read from any slip. */
+const FAIR_SHARE = 0.95;
+const RUN_STRETCH = 30;
 
-/** Rolls the last 30 won or lost bets forward at the recent pace. Low to high should hold the real result about 8 times in 10. */
+const inOrder = (bets) => [...bets].sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1));
+
+/** How often bets at these odds would win for someone with no edge, once the bookmaker's cut is allowed for. */
+const oddsRate = (bets) => sum(bets, (b) => b.stakePence * FAIR_SHARE ** b.legs.length) / sum(bets, (b) => b.stakePence * betDecimal(b));
+
+function logGamma(x) {
+  let shift = 0;
+  while (x < 10) shift -= Math.log(x++);
+  return shift + (x - 0.5) * Math.log(x) - x + 0.918938533204673 + 1 / (12 * x) - 1 / (360 * x ** 3);
+}
+
+/** The chance of each number of wins from `count` bets. The true strike rate is itself uncertain, as `a` wins to `b` losses. */
+function winChances(count, a, b) {
+  const beta = (x, y) => logGamma(x) + logGamma(y) - logGamma(x + y);
+  return Array.from({ length: count + 1 }, (_, k) =>
+    Math.exp(logGamma(count + 1) - logGamma(k + 1) - logGamma(count - k + 1) + beta(k + a, count - k + b) - beta(a, b)));
+}
+
+/** The number of wins with `share` of the chances below it, read between whole wins so that a range widens smoothly. */
+function winsAt(chances, share) {
+  let below = 0;
+  for (let k = 0; k < chances.length; k++) {
+    if (below + chances[k] >= share) return Math.min(chances.length - 1, Math.max(0, k - 0.5 + (share - below) / chances[k]));
+    below += chances[k];
+  }
+  return chances.length - 1;
+}
+
+/** Rolls the last 30 won or lost bets forward at the recent pace. Null until there are 5 of them. */
 export function project(bets, today) {
-  const recent = bets.filter((b) => isDecided(b) && b.date <= today).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, PROJECTION_WINDOW);
+  const recent = inOrder(bets.filter((b) => isDecided(b) && b.date <= today)).slice(-PROJECTION_WINDOW);
   if (recent.length < PROJECTION_MINIMUM) return null;
   const n = recent.length;
   const won = recent.filter(isWon).length;
   const stake = average(recent.map((b) => b.stakePence));
   const payout = average(recent.map((b) => b.stakePence * betDecimal(b)));
-  const expected = (won / n) * payout - stake;
+  const fair = oddsRate(recent);
+  const a = won + fair * ODDS_WEIGHT;
+  const b = n - won + (1 - fair) * ODDS_WEIGHT;
 
-  // A run of all wins or all losses doesn't mean certainty, so the spread uses a rate pulled slightly to the middle.
-  const softened = (won + 1) / (n + 2);
-  const variance = softened * (1 - softened) * payout * payout;
-
-  const placed = bets.filter((b) => b.date <= today && b.date > addDays(today, -30));
-  const firstDay = placed.map((b) => b.date).sort()[0];
+  const placed = bets.filter((x) => x.date <= today && x.date > addDays(today, -30));
+  const firstDay = placed.map((x) => x.date).sort()[0];
   const perDay = firstDay ? placed.length / (dayNumber(today) - dayNumber(firstDay) + 1) : 0;
+  const open = bets.filter((x) => !isSettled(x)).length;
 
-  const estimate = (days, openBets, alreadyPence) => {
-    const count = Math.round(days * perDay) + openBets;
-    // Luck in the bets to come, plus not knowing the true strike rate from only n bets.
-    const spread = EIGHT_IN_TEN * Math.sqrt(count * variance + (count * count * variance) / n);
-    const middle = alreadyPence + count * expected;
-    return { bets: count, expectedPence: Math.round(middle), lowPence: Math.round(middle - spread), highPence: Math.round(middle + spread) };
+  /** What `days` more days add to the profit made so far. Open bets are counted, because they will settle too. */
+  const estimate = (days) => {
+    const count = days === 0 ? 0 : Math.round(days * perDay) + open;
+    const chances = winChances(count, a, b);
+    const change = (wins) => Math.round(wins * payout - count * stake);
+    const at = (share) => change(winsAt(chances, share));
+    return {
+      bets: count, stakedPence: Math.round(count * stake), expectedPence: change((count * a) / (a + b)),
+      lowPence: at(0.1), innerLowPence: at(0.25), innerHighPence: at(0.75), highPence: at(0.9),
+      outcomes: chances.map((chance, wins) => ({ wins, chance, profitPence: change(wins) })),
+      chanceUp: sum(chances.map((chance, wins) => (change(wins) > 0 ? chance : 0)), (x) => x),
+    };
   };
 
-  const month = bets.filter((b) => b.date.slice(0, 7) === today.slice(0, 7));
   // Today counts as still to come only if nothing has been placed yet.
-  const daysLeft = lengthOfMonth(today) - dayOfMonth(today) + (bets.some((b) => b.date === today) ? 0 : 1);
+  const daysLeft = lengthOfMonth(today) - dayOfMonth(today) + (bets.some((x) => x.date === today) ? 0 : 1);
+  const month = estimate(daysLeft);
+  const soFar = sum(bets.filter((x) => x.date.slice(0, 7) === today.slice(0, 7)), profit);
   return {
-    basedOn: n, strikeRate: won / n, isEarly: n < PROJECTION_WINDOW,
-    next30Days: estimate(30, 0, 0),
-    thisMonth: estimate(daysLeft, month.filter((b) => !isSettled(b)).length, sum(month, profit)),
+    basedOn: n, won, strikeRate: won / n, isEarly: n < PROJECTION_WINDOW, oddsRate: fair, rate: a / (a + b), perDay,
+    stakePence: Math.round(stake), daysLeft, estimate,
+    next30Days: estimate(30),
+    thisMonth: { ...month, expectedPence: soFar + month.expectedPence, lowPence: soFar + month.lowPence, highPence: soFar + month.highPence },
   };
+}
+
+/** The chance that `count` bets in a row hold a losing run of `run` or longer somewhere. */
+export function losingRunChance(run, count, rate) {
+  // ending[i] is the chance of being on a run of i losses without having reached `run` yet.
+  let ending = [1, ...Array(run - 1).fill(0)];
+  for (let i = 0; i < count; i++) ending = [sum(ending, (x) => x) * rate, ...ending.slice(0, -1).map((x) => x * (1 - rate))];
+  return 1 - sum(ending, (x) => x);
+}
+
+/** How normal losing runs are at the odds taken, whatever the results have been. Null until there are 5 won or lost bets. */
+export function losingRuns(bets, today) {
+  const decided = inOrder(bets.filter((b) => isDecided(b) && b.date <= today));
+  if (decided.length < PROJECTION_MINIMUM) return null;
+  const recent = decided.slice(-PROJECTION_WINDOW);
+  const rate = oddsRate(recent);
+  const lastWin = decided.findLastIndex(isWon);
+  const run = decided.slice(lastWin + 1);
+  const chance = (length) => losingRunChance(length, RUN_STRETCH, rate);
+  const lengths = Array.from({ length: RUN_STRETCH }, (_, i) => i + 1);
+  const nearest = (share) => lengths.reduce((best, x) => (Math.abs(chance(x) - share) < Math.abs(chance(best) - share) ? x : best));
+  const shown = new Set([0.9, 0.7, 0.5, 0.3, 0.1].map(nearest));
+  if (run.length >= 2) shown.add(run.length);
+  // The longest run that is more likely than not.
+  const usual = Math.max(1, lengths.filter((x) => chance(x) >= 0.5).length);
+  const before = decided.slice(0, lastWin + 1).slice(-PROJECTION_WINDOW);
+  return {
+    results: decided.slice(-RUN_STRETCH).map((b) => ({ date: b.date, won: isWon(b) })), current: run.length, chance: chance(Math.max(1, run.length)), usual,
+    usualCostPence: Math.round(usual * average(recent.map((b) => b.stakePence))),
+    rows: [...shown].sort((x, y) => x - y).map((length) => ({ length, chance: chance(length), isCurrent: length === run.length && run.length >= 2 })),
+    stakeInRunPence: run.length ? Math.round(average(run.map((b) => b.stakePence))) : null,
+    stakeBeforePence: before.length ? Math.round(average(before.map((b) => b.stakePence))) : null,
+  };
+}
+
+/** What a losing run does and doesn't say. It never hints that a win is due, because one isn't. */
+export function runLines(r) {
+  if (r.current < 2) return [`At your odds, the longest losing run in ${RUN_STRETCH} bets is usually ${r.usual} or more. At your usual stake, a run of ${r.usual} costs ${formatMoney(r.usualCostPence)}.`];
+  const often = `At your odds, a losing run of ${r.current} or more turns up in ${inTen(r.chance)} stretches of ${RUN_STRETCH} bets.`;
+  const reading = r.chance >= 0.5 ? "That's a normal part of betting at these prices, so on its own it doesn't mean your picks have got worse."
+    : r.chance >= 0.1 ? "It's a longer run than usual, but luck alone still does this."
+      : "Luck alone rarely does this, so it's worth looking at which bets are losing.";
+  const [now, before] = [r.stakeInRunPence, r.stakeBeforePence];
+  const stakes = before == null ? null
+    : now > before * 1.05 ? `Your stakes have averaged ${formatMoney(now)} in this run, up from ${formatMoney(before)} before it. Bigger stakes make a run cost more.`
+      : "You haven't raised your stakes to chase it, which keeps the cost of a run down.";
+  return [`${often} ${reading}`, stakes, "The next bet isn't more likely to win because the last ones lost."].filter(Boolean);
+}
+
+/** A chance in words, such as "about 7 in 10". */
+export function inTen(chance) {
+  const tenths = Math.round(chance * 10);
+  return chance < 0.05 ? 'fewer than 1 in 20' : tenths >= 10 ? 'nearly all' : `about ${Math.max(1, tenths)} in 10`;
 }
 
 // ---- Filters ----
@@ -365,13 +460,15 @@ export function isPickLogged(pick, bets) {
 // ---- Report ----
 
 export const percent = (rate) => (rate == null ? '–' : `${Math.round(rate * 100)}%`);
+/** For chances, so that something merely likely never reads as certain. */
+export const chanceText = (chance) => (chance > 0.99 ? 'over 99%' : chance < 0.01 ? 'under 1%' : percent(chance));
 export const plural = (n, word) => (n === 1 ? `1 ${word}` : `${n} ${word}s`);
 
 const FORM = 10;
 const ENOUGH_LEGS = 10;
 
-/** Explains the results in words. `bets` may already be filtered. */
-export function writeReport(bets, projection) {
+/** Explains the results in words. `bets` may already be filtered. `id` says which part of the Report a section belongs to. */
+export function writeReport(bets) {
   const summary = summarise(bets);
   if (summary.settled === 0) return [];
   const decided = bets.filter(isDecided).sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1));
@@ -379,7 +476,7 @@ export function writeReport(bets, projection) {
   return [
     headline(summary), strikeRate(decided), form(decided), losses(decided),
     legReport('Sports', decided, (l) => l.sport), legReport('Markets', decided, (l) => l.market),
-    projection && outlook(projection), trust(decided),
+    trust(decided),
   ].filter(Boolean);
 }
 
@@ -388,14 +485,14 @@ function headline(s) {
   const outcome = p > 0 ? `You're up ${formatMoney(p)}` : p < 0 ? `You're down ${formatMoney(-p)}` : "You're exactly level";
   const pence = Math.round(Math.abs(s.returnOnStake ?? 0) * 100);
   const perPound = p === 0 ? '' : ` That's a ${p > 0 ? 'gain' : 'loss'} of ${pence}p for every £1 staked.`;
-  return { title: 'Where you stand', text: `${outcome} after ${plural(s.settled, 'settled bet')}, with ${formatMoney(s.stakedPence)} staked.${perPound}` };
+  return { id: 'stand', title: 'Where you stand', text: `${outcome} after ${plural(s.settled, 'settled bet')}, with ${formatMoney(s.stakedPence)} staked.${perPound}` };
 }
 
 function tooEarly(decided) {
   const needed = breakEvenRate(decided);
   const target = needed == null ? '' : ` At the odds you've taken so far, you need to win ${percent(needed)} of your bets to break even.`;
   return {
-    title: 'Too early to say more',
+    id: 'early', title: 'Too early to say more',
     text: `The full report starts at ${PROJECTION_MINIMUM} won or lost bets, and you have ${decided.length || 'none'}.${target}`,
   };
 }
@@ -409,7 +506,7 @@ function strikeRate(decided) {
     : rate < needed ? `That is below the line. You needed ${plural(target, 'win')} from these bets and got ${won}.`
       : 'That is right on the line.';
   return {
-    title: 'Strike rate',
+    id: 'strike', title: 'Strike rate',
     text: `You've won ${won} of ${decided.length}, or ${percent(rate)}. At your average odds of about ${(1 / needed).toFixed(2)} you need ${percent(needed)} to break even. ${verdict}`,
   };
 }
@@ -430,7 +527,7 @@ function form(decided) {
   let streak = 0;
   while (streak < decided.length && statusOf(decided.at(-1 - streak)) === last) streak++;
   const run = streak < 2 ? '' : ` You're on a run of ${streak} ${last === 'WON' ? 'wins' : 'losses'}.`;
-  return { title: 'Recent form', text: `Your last ${FORM} bets had ${plural(recentWon, 'win')} and came to ${formatMoney(sum(recent, profit), true)}.${compare}${run}` };
+  return { id: 'form', title: 'Recent form', text: `Your last ${FORM} bets had ${plural(recentWon, 'win')} and came to ${formatMoney(sum(recent, profit), true)}.${compare}${run}` };
 }
 
 function losses(decided) {
@@ -441,7 +538,7 @@ function losses(decided) {
   const reading = lost.length < 5 ? ''
     : byOne * 2 >= lost.length ? ' One leg going down is the usual way for a treble to lose, so this is normal, not bad luck.'
       : " Most of them had two or more losing legs, so they weren't close.";
-  return { title: 'How your bets lose', text: `${byOne} of ${plural(lost.length, 'losing bet')} went down by a single leg.${reading}` };
+  return { id: 'losses', title: 'How your bets lose', text: `${byOne} of ${plural(lost.length, 'losing bet')} went down by a single leg.${reading}` };
 }
 
 function legReport(title, decided, key) {
@@ -454,21 +551,11 @@ function legReport(title, decided, key) {
     .filter((g) => g.total >= ENOUGH_LEGS)
     .sort((a, b) => (b.won - b.expected) / b.total - (a.won - a.expected) / a.total);
   const describe = (g) => `${g.name}: ${g.won} of ${g.total} legs won, where the odds implied about ${Math.round(g.expected)}`;
+  const id = title.toLowerCase();
   const what = title.toLowerCase().slice(0, -1);
-  if (!groups.length) return { title, text: `No ${what} has ${ENOUGH_LEGS} settled legs yet, so it's too soon to compare them.` };
-  if (groups.length === 1) return { title, text: `${describe(groups[0])}. It's the only ${what} with enough legs to judge.` };
-  return { title, text: `Doing best against its odds is ${describe(groups[0])}. Doing worst is ${describe(groups.at(-1))}.` };
-}
-
-function outlook(p) {
-  const early = p.isEarly ? ` Only ${plural(p.basedOn, 'bet')} feed into this so far, so treat it as a rough guess.` : '';
-  const { expectedPence, lowPence, highPence } = p.next30Days;
-  return {
-    title: 'Where this is heading',
-    text: `If you keep winning ${percent(p.strikeRate)} of the time, the next 30 days come to about ${formatMoney(expectedPence, true)}, ` +
-      `but could easily land somewhere from ${formatMoney(lowPence, true)} to ${formatMoney(highPence, true)}. ` +
-      `This calendar month would finish at about ${formatMoney(p.thisMonth.expectedPence, true)}.${early}`,
-  };
+  if (!groups.length) return { id, title, text: `No ${what} has ${ENOUGH_LEGS} settled legs yet, so it's too soon to compare them.` };
+  if (groups.length === 1) return { id, title, text: `${describe(groups[0])}. It's the only ${what} with enough legs to judge.` };
+  return { id, title, best: groups[0].name, text: `Doing best against its odds is ${describe(groups[0])}. Doing worst is ${describe(groups.at(-1))}.` };
 }
 
 function trust(decided) {
@@ -483,7 +570,7 @@ function trust(decided) {
   const side = above ? 'at least this many wins' : 'this few wins or fewer';
   const verdict = chance > 0.05 ? "That's common enough that these results could just be luck."
     : "That's unlikely to be luck alone, though it doesn't promise the same from here.";
-  return { title: 'How sure is this?', text: `Someone who only breaks even in the long run would still get ${side} from ${n} bets ${shown} of the time. ${verdict}` };
+  return { id: 'luck', couldBeLuck: chance > 0.05, title: 'How sure is this?', text: `Someone who only breaks even in the long run would still get ${side} from ${n} bets ${shown} of the time. ${verdict}` };
 }
 
 function binomial(n, k, p) {

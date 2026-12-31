@@ -141,3 +141,41 @@ dialog.sheet { width: 100%; max-width: 640px; max-height: 88dvh; margin: auto au
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 
 progress { width: 100%; accent-color: var(--accent); }
+
+/* The fan is neutral, because nobody knows yet whether it's a win or a loss. */
+.chart .fan { fill: var(--muted); opacity: .24; }
+.chart .middle { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart .marker.ahead { fill: var(--ink); }
+.chart.still { cursor: default; }
+.steady .chart-detail { min-height: 100px; }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+.key::before { content: ''; display: inline-block; width: 14px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; }
+.key.past::before { height: 2px; vertical-align: 4px; background: var(--accent); }
+.key.mid::before { height: 0; vertical-align: 4px; border-top: 2px dashed var(--ink); border-radius: 0; }
+.key.inner::before { background: color-mix(in srgb, var(--muted) 42%, var(--card)); }
+.key.outer::before { background: color-mix(in srgb, var(--muted) 24%, var(--card)); }
+.key.up::before { background: var(--accent); }
+.key.down::before { background: var(--down); }
+.fact { flex-wrap: nowrap; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.track.plain > div { background: var(--quiet); }
+.track.plain.current > div { background: var(--ink); }
+
+/* The Report: a tile for each question, and each opens as its own page. */
+.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.answer { padding: 14px; gap: 2px; min-height: 148px; align-content: start; }
+button.answer:active, .next:active { background: var(--tone); }
+.answer.wide { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+.answer.wide > * { grid-column: 1; }
+.answer.wide > .picture { grid-column: 2; grid-row: 1 / 4; align-self: center; padding: 0; }
+.question { font-size: 16px; font-weight: 600; line-height: 1.25; }
+.answer .big { font-size: 25px; }
+.answer .big.long { font-size: 21px; line-height: 1.35; }
+.picture { display: block; margin-top: auto; padding-top: 8px; }
+.picture .chart { cursor: inherit; }
+.answer.waiting { background: var(--background); border: 1px dashed var(--outline); }
+.answer.waiting .big { color: var(--muted); }
+.hero.long { font-size: 44px; line-height: 1.1; }
+.next { gap: 2px; background: none; border: 1px solid var(--outline); }
+.chart .fan.solo { opacity: .45; }
+.chart .neutral { fill: var(--muted); }
+.chart .empty-bar { fill: var(--rule); }

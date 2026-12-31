@@ -28,10 +28,10 @@ const axes = (plot) => plot.ticks.map((tick, i) => {
 });
 
 /** First and last date under the plot, and the middle one when there is room. */
-function dates(plot, marks) {
+function dates(plot, marks, middle = marks[Math.floor(marks.length / 2)]) {
   const withYear = marks[0].date.slice(0, 4) !== marks.at(-1).date.slice(0, 4);
   const placed = [];
-  return [...new Set([marks[0], marks.at(-1), marks[Math.floor(marks.length / 2)]])].map(({ x, date }) => {
+  return [...new Set([marks[0], marks.at(-1), middle])].map(({ x, date }) => {
     const label = axisDate(date, withYear);
     const width = textWidth(label);
     const start = Math.min(Math.max(x - width / 2, plot.left), plot.width - width);
@@ -91,6 +91,101 @@ export function barChart(width, points, format, selected, onSelect, description)
         class: p.value >= 0 ? 'up' : 'down', opacity: selected == null || selected === i ? 1 : 0.4,
       });
     }));
+}
+
+/** Profit so far, then a fan of where it could go. Points from `now` on carry `outer` and `inner` ranges. */
+export function fanChart(width, points, now, format, selected, onSelect, description) {
+  const values = points.flatMap((p) => [p.value, ...(p.outer ?? [])]);
+  const plot = plotFor(width, niceTicks(Math.min(...values), Math.max(...values)), format);
+  const first = dayNumber(points[0].date);
+  const xs = points.map((p) => plot.left + ((dayNumber(p.date) - first) / (dayNumber(points.at(-1).date) - first)) * (plot.right - plot.left));
+  const line = (list) => `M${list.map((xy) => xy.join(',')).join('L')}`;
+  const spot = (p, i) => [xs[i], plot.y(p.value)];
+  const ahead = points.map((p, i) => ({ ...p, x: xs[i] })).slice(now);
+  const band = (key) => `${line([...ahead.map((p) => [p.x, plot.y(p[key][1])]), ...ahead.map((p) => [p.x, plot.y(p[key][0])]).reverse()])}Z`;
+  const marks = points.map((p, i) => ({ x: xs[i], date: p.date }));
+  const at = selected ?? now;
+  return interactive(plot, description, xs, onSelect,
+    axes(plot), dates(plot, marks, marks[now]),
+    h('path', { d: band('outer'), class: 'fan' }), h('path', { d: band('inner'), class: 'fan' }),
+    h('line', { x1: xs[now], x2: xs[now], y1: plot.top, y2: plot.bottom, class: 'grid' }),
+    h('path', { d: line(points.slice(0, now + 1).map(spot)), class: 'series' }),
+    h('path', { d: line(ahead.map((p) => [p.x, plot.y(p.value)])), class: 'middle' }),
+    selected != null && h('line', { x1: xs[at], x2: xs[at], y1: plot.top, y2: plot.bottom, class: 'zero' }),
+    h('circle', { cx: xs[at], cy: plot.y(points[at].value), r: 5, class: at > now ? 'marker ahead' : 'marker' }));
+}
+
+/** One bar for each number of wins, as tall as it is likely. */
+export function outcomeChart(width, outcomes, selected, onSelect, description) {
+  const [height, top, bottom] = [150, 22, 126];
+  const slot = width / outcomes.length;
+  const bar = Math.min(slot - Math.min(2, slot * 0.25), 24);
+  const xs = outcomes.map((_, i) => (i + 0.5) * slot);
+  const most = Math.max(...outcomes.map((o) => o.chance));
+  // Every label when they fit, otherwise every second or fifth and so on.
+  const every = [1, 2, 5, 10, 20, 50, 100].find((n) => n * slot >= 24) ?? 100;
+  const best = outcomes.findIndex((o) => o.chance === most);
+  const svg = interactive({ width }, description, xs, onSelect,
+    h('line', { x1: 0, x2: width, y1: bottom, y2: bottom, class: 'zero' }),
+    outcomes.map((o, i) => {
+      const y = bottom - (o.chance / most) * (bottom - top);
+      const r = Math.min(4, bar / 2, bottom - y);
+      const [l, right] = [xs[i] - bar / 2, xs[i] + bar / 2];
+      return [
+        h('path', { d: `M${l},${bottom}V${y + r}Q${l},${y} ${l + r},${y}H${right - r}Q${right},${y} ${right},${y + r}V${bottom}Z`, class: o.profitPence > 0 ? 'up' : 'down', opacity: selected == null || selected === i ? 1 : 0.4 }),
+        o.wins % every === 0 && h('text', { x: xs[i], y: height - 6, 'text-anchor': 'middle' }, String(o.wins)),
+        i === (selected ?? best) && h('text', { x: Math.min(width - 16, Math.max(16, xs[i])), y: y - 6, 'text-anchor': 'middle' }, percent(o.chance)),
+      ];
+    }));
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('height', height);
+  return svg;
+}
+
+/** Each result in order: wins stand above the line and losses hang below it. */
+export function resultStrip(width, results, description, room = Math.max(results.length, 15)) {
+  const slot = width / room;
+  const bar = Math.min(slot - 2, 24);
+  return h('svg', { viewBox: `0 0 ${width} 44`, height: 44, class: 'chart still', role: 'img', 'aria-label': description },
+    h('line', { x1: 0, x2: width, y1: 22, y2: 22, class: 'zero' }),
+    results.map((r, i) => h('path', { d: `M${i * slot + 1},${r.won ? 3 : 24}h${bar}v17h${-bar}Z`, class: r.won ? 'up' : 'down' })));
+}
+
+// ---- The small pictures on the Report's tiles. They have no axes, because the tile's words give the answer. ----
+
+const SMALL = 44;
+const smallSvg = (width, ...children) => h('svg', { viewBox: `0 0 ${width} ${SMALL}`, height: SMALL, class: 'chart still' }, ...children);
+const scaled = (values) => {
+  const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
+  return (v) => SMALL - 5 - ((v - low) / (high - low || 1)) * (SMALL - 10);
+};
+
+export function miniLine(width, values) {
+  const y = scaled(values);
+  const x = (i) => ((i + 1) / values.length) * (width - 6);
+  return smallSvg(width, h('line', { x1: 0, x2: width, y1: y(0), y2: y(0), class: 'grid' }),
+    h('path', { d: `M0,${y(0)}${values.map((v, i) => `L${x(i)},${y(v)}`).join('')}`, class: 'series' }), h('circle', { cx: x(values.length - 1), cy: y(values.at(-1)), r: 4, class: 'marker' }));
+}
+
+/** The past takes the left half and the range ahead takes the right. */
+export function miniFan(width, past, ranges) {
+  const y = scaled([...past, ...ranges.flat()]);
+  const middle = width / 2;
+  const before = (i) => (past.length === 1 ? middle : (i / (past.length - 1)) * middle);
+  const after = (i) => middle + (i / (ranges.length - 1)) * middle;
+  return smallSvg(width, h('line', { x1: 0, x2: width, y1: y(0), y2: y(0), class: 'grid' }),
+    h('path', { d: `M${[...ranges.map((r, i) => [after(i), y(r[1])]), ...ranges.map((r, i) => [after(i), y(r[0])]).reverse()].map((xy) => xy.join(',')).join('L')}Z`, class: 'fan solo' }),
+    h('path', { d: `M${past.map((v, i) => `${before(i)},${y(v)}`).join('L')}`, class: 'series' }), h('circle', { cx: middle, cy: y(past.at(-1)), r: 4, class: 'marker' }));
+}
+
+/** Rates as bars across. With `against`, the second is what the first is measured by, so it's neutral. */
+export function miniBars(width, rates, against = false) {
+  const slot = SMALL / Math.max(rates.length, 3);
+  const top = (SMALL - slot * rates.length) / 2;
+  return smallSvg(width, rates.map((rate, i) => [
+    h('path', { d: `M0,${top + slot * i + 2}h${width}v${slot - 5}H0Z`, class: 'empty-bar' }),
+    h('path', { d: `M0,${top + slot * i + 2}h${Math.max(2, rate * width)}v${slot - 5}H0Z`, class: against && i === 1 ? 'neutral' : 'up' }),
+  ]));
 }
 
 export const legBars = (groups) => groups.map((g) => h('div', { class: 'leg-bar' },

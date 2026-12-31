@@ -1,7 +1,7 @@
 // Small helpers for building the page. Text always goes in as text, never as HTML, so nothing typed or restored can run.
 import { RESULTS } from './domain.js';
 
-function add(element, child) {
+export function add(element, child) {
   if (child == null || child === false) return;
   if (Array.isArray(child)) child.forEach((c) => add(element, c));
   else element.append(child);

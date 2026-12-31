@@ -1,14 +1,14 @@
 import {
-  ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, applyFilter, breakEvenRate, dayAndMonth, formatDate, formatMoney,
-  instincts, isDecided, isPickLogged, isSettled, legStrikeRates, limitUsed, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
-  percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runningProfit, statusOf,
+  ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, applyFilter, breakEvenRate, chanceText, dayAndMonth, formatDate, formatMoney,
+  instincts, isDecided, isPickLogged, isSettled, legStrikeRates, limitUsed, losingRuns, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
+  percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, writeReport,
 } from './domain.js';
-import { barChart, legBars, lineChart } from './charts.js';
+import { barChart, fanChart, legBars, lineChart, miniBars, miniFan, miniLine, outcomeChart, resultStrip } from './charts.js';
 import { BackupError, Store, fromBackup, toBackup, toCsv } from './store.js';
 import { draftFromBet, draftFromPick, draftWithSlip, drawForm, newDraft, slipNote } from './form.js';
 import { ReaderError, readPhotos } from './photo.js';
-import { button, chips, confirm, dot, empty, field, h, heading, icon, panel, resultPicker, row, small, spread, toast } from './ui.js';
+import { add, button, chips, confirm, dot, empty, field, h, heading, icon, panel, resultPicker, row, small, spread, toast } from './ui.js';
 
 const PICKS = 'https://raw.githubusercontent.com/nmeaden/betting-tracker-updates/main/picks.json';
 const USUAL_STAKE = 500;
@@ -21,9 +21,9 @@ const isInstalled = () => matchMedia('(display-mode: standalone)').matches || na
 let store;
 let today = todayHere();
 let installPrompt = null;
-/** What is on top of the tabs: null, 'settings', 'about', a slip being read, or a bet being typed in. */
+/** What is on top of the tabs: null, 'settings', 'about', one part of the Report, a slip being read, or a bet being typed in. */
 let page = null;
-const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, openResults: new Set(), showReasons: false };
+const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, openResults: new Set(), showReasons: false };
 
 // ---- Changing things ----
 
@@ -90,9 +90,10 @@ addEventListener('popstate', async () => {
     if (await confirm('Discard your changes?', page.draft.id ? 'The bet will stay as it was.' : "This bet won't be saved.", 'Discard') && page === asked) close();
     return;
   }
+  const top = page?.view ? ui.reportTop : 0;
   page = null;
   draw();
-  scrollTo(0, 0);
+  scrollTo(0, top);
 });
 
 // ---- Files ----
@@ -350,7 +351,7 @@ function projectionCard() {
   if (!p) return panel(heading('Projection'), h('p', { class: 'muted' }, `This starts after ${PROJECTION_MINIMUM} won or lost bets. You have ${store.bets.filter(isDecided).length}.`));
   const column = (label, e) => h('div', {}, small(label), h('div', { class: 'big' }, formatMoney(e.expectedPence, true)), small(`Likely ${formatMoney(e.lowPence, true)} to ${formatMoney(e.highPence, true)}`));
   return panel(heading('Projection'), row(column('Next 30 days', p.next30Days), column("This month's finish", p.thisMonth)),
-    small(`Based on winning ${percent(p.strikeRate)} of your last ${plural(p.basedOn, 'bet')}. ${p.isEarly ? "That's a small sample, so treat this as a rough guess." : 'It moves as each result comes in.'}`));
+    small(`Worked out from your last ${plural(p.basedOn, 'bet')} and the odds you take. The Report shows it in full.`));
 }
 
 function overview() {
@@ -406,16 +407,203 @@ function instinctsCard(bets) {
     found.lines.map((line) => h('p', {}, line)));
 }
 
+const chartWidth = () => Math.max(240, Math.min(innerWidth, 640) - 64);
+
+/** Redraws only this chart and its detail while a finger is moving, so the page doesn't jump. */
+function live(key, content) {
+  const box = h('div', { class: 'stack' });
+  const fill = () => box.replaceChildren(...content(ui[key], (i) => { if (i !== ui[key]) { ui[key] = i; fill(); } }));
+  fill();
+  return box;
+}
+
+const detail = (title, ...lines) => h('div', { class: 'chart-detail' }, h('div', { class: 'big' }, title), lines.map((line) => h('p', { class: 'muted' }, line)));
+
+function outlookCards(p) {
+  const days = { 7: 7, 30: 30, MONTH: p.daysLeft };
+  const horizons = { 7: '7 days', 30: '30 days', ...(p.daysLeft > 0 && { MONTH: `Rest of ${monthName(today)}` }) };
+  const chosen = horizons[ui.horizon] ? ui.horizon : '30';
+  const length = days[chosen];
+  const picker = chips('How far ahead', horizons, (v) => v === chosen, (horizon) => set({ horizon, ahead: null, outcome: null }), { oneRow: true });
+  const end = p.estimate(length);
+  if (!end.bets) return panel(heading('Where this could go'), picker, h('p', {}, "You haven't placed a bet lately, so there's nothing to look ahead to."));
+
+  // As much of the past as the future, but at least two weeks so there is a line to see.
+  const from = addDays(today, -Math.max(14, length));
+  const history = runningProfit(store.bets).filter((x) => x.date <= today);
+  const total = history.at(-1)?.value ?? 0;
+  const start = history.filter((x) => x.date <= from).at(-1);
+  const past = [...(start ? [{ ...start, date: from }] : []), ...history.filter((x) => x.date > from && x.date < today)];
+  if (!past.length) past.push({ date: addDays(today, -1), value: 0 });
+  const plus = (pence) => total + pence / 100;
+  const ahead = Array.from({ length: length + 1 }, (_, i) => {
+    const e = p.estimate(i);
+    return { date: addDays(today, i), value: plus(e.expectedPence), outer: [plus(e.lowPence), plus(e.highPence)], inner: [plus(e.innerLowPence), plus(e.innerHighPence)], estimate: e };
+  });
+  const points = [...past, ...ahead];
+  const now = past.length;
+  const last = ahead.at(-1);
+  const range = ([low, high]) => `${pounds(low)} to ${pounds(high)}`;
+
+  const fan = live('ahead', (selected, pick) => {
+    const point = points[selected ?? points.length - 1];
+    const e = point.estimate;
+    return [
+      fanChart(chartWidth(), points, now, axisPounds, selected, pick, `Total profit, ${pounds(total)} now and most likely between ${range(last.outer)} by ${dayAndMonth(last.date)}`),
+      h('div', { class: 'keys' }, h('span', { class: 'key past' }, 'So far'), h('span', { class: 'key mid' }, 'Middle'), h('span', { class: 'key inner' }, '5 in 10 chance'), h('span', { class: 'key outer' }, '8 in 10 chance')),
+      e?.bets ? detail(range(point.outer), `8 in 10 chance your total is in this range on ${dayAndMonth(point.date)}. The middle is ${pounds(point.value)}.`,
+        `That's about ${plural(e.bets, 'more bet')} and ${formatMoney(e.stakedPence)} more staked.`)
+        : detail(pounds(point.value), `Total profit, ${formatDate(point.date, today)}`),
+    ];
+  });
+
+  // Leaves out numbers of wins that would hardly ever happen.
+  const outcomes = end.outcomes.filter((o) => o.chance >= 0.005);
+  const needed = end.outcomes.find((o) => o.profitPence > 0);
+  const bars = live('outcome', (selected, pick) => {
+    const o = outcomes[selected];
+    return [
+      outcomeChart(chartWidth(), outcomes, o ? selected : null, pick, `Chance of each number of wins from ${plural(end.bets, 'bet')}`),
+      h('div', { class: 'keys' }, h('span', { class: 'key down' }, 'Costs you money'), h('span', { class: 'key up' }, 'Makes money')),
+      o ? detail(`${plural(o.wins, 'win')}: ${formatMoney(o.profitPence, true)}`, `About a ${percent(o.chance)} chance.`) : small('Tap a bar to see what that many wins would come to.'),
+    ];
+  });
+
+  const fact = (label, value) => h('div', { class: 'spread fact' }, h('span', { class: 'muted' }, label), h('strong', {}, value));
+  return [
+    panel(heading('Where this could go'), picker, h('div', { class: 'steady' }, fan)),
+    panel(heading(`How many of ${plural(end.bets, 'bet')} might win`), bars,
+      h('p', {}, `${needed ? `You'd need ${plural(needed.wins, 'win')} to come out ahead. ` : ''}The chance of being better off than today is ${chanceText(end.chanceUp)}.`)),
+    panel(heading("How it's worked out"),
+      fact(`Won from your last ${plural(p.basedOn, 'bet')}`, `${p.won} (${percent(p.strikeRate)})`),
+      fact('What your odds suggest', percent(p.oddsRate)),
+      fact('Strike rate used here', percent(p.rate)),
+      fact('Average stake', formatMoney(p.stakePence)),
+      fact('Bets a day', p.perDay.toFixed(1)),
+      small(`${plural(p.basedOn, 'bet')} can't show your true strike rate, so this leans mostly on what your odds suggest, less about 5% a leg for the bookmaker's cut. One good or bad run then doesn't swing it far. It's an estimate, not a promise.`)),
+  ];
+}
+
+function runsCard(r) {
+  const won = r.results.filter((x) => x.won).length;
+  return panel(heading(r.current >= 2 ? `You're on a run of ${r.current} losses` : 'How long losing runs get'),
+    resultStrip(chartWidth(), r.results, `Your last ${plural(r.results.length, 'result')}, ${won} won`),
+    small(`Your last ${plural(r.results.length, 'result')}, newest on the right. Wins are above the line.`),
+    runLines(r).map((line) => h('p', {}, line)),
+    h('h3', {}, 'Chance of a losing run in any 30 bets'),
+    r.rows.map((x) => h('div', { class: 'leg-bar' },
+      spread(h('span', {}, `${x.length} or more${x.isCurrent ? ' (yours now)' : ''}`), h('strong', {}, chanceText(x.chance))),
+      h('div', { class: `track plain${x.isCurrent ? ' current' : ''}` }, h('div', { style: `width:${x.chance * 100}%` })))));
+}
+
+const sectionCard = (s) => panel(heading(s.title), h('p', {}, s.text.replace(/([+-])£/g, '$1\u2060£')));
+const wholePounds = (pence) => axisPounds(Math.round(pence / 100)).replace(/^(?=£[1-9])/, '+');
+const muted = (text) => h('p', { class: 'muted' }, text);
+
+/**
+ * The parts of the Report. Each is a tile with its answer and a small picture, and opens as a page of its own.
+ * A part without a `body` is waiting for more results. The projection, losing runs and last week always cover every bet.
+ */
+function reportParts() {
+  const { bets } = store;
+  const shown = applyFilter(ui.filter, bets, today);
+  const sections = Object.fromEntries(writeReport(shown).map((s) => [s.id, s]));
+  const cards = (...ids) => ids.map((id) => sections[id] && sectionCard(sections[id]));
+  const filtered = activeFilters(ui.filter) > 0;
+  const every = filtered ? 'From all your bets' : null;
+  const decided = shown.filter(isDecided).length;
+  const waiting = (count) => ({ answer: 'Not yet', note: `Needs ${plural(PROJECTION_MINIMUM - count, 'more result')}` });
+  const parts = [];
+
+  const week = weekReport(bets, today);
+  if (week) {
+    const settled = bets.filter((b) => b.date >= week.from && b.date <= week.to && isSettled(b)).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const made = settled.reduce((all, b) => all + profit(b), 0);
+    parts.push({
+      id: 'week', title: 'How was my week?', wide: true, answer: settled.length ? formatMoney(made, true) : 'No results', note: `${dayAndMonth(week.from)} to ${dayAndMonth(week.to)}`,
+      picture: (w) => resultStrip(w, settled.filter(isDecided).map((b) => ({ won: statusOf(b) === 'WON' })), '', 7),
+      body: () => [panel(heading(`${dayAndMonth(week.from)} to ${dayAndMonth(week.to)}`), week.lines.map((line) => h('p', {}, line)))],
+    });
+  }
+
+  const totals = runningProfit(shown);
+  parts.push(totals.length ? {
+    id: 'money', title: 'How am I doing?', answer: pounds(totals.at(-1).value), note: `${plural(summarise(shown).settled, 'settled bet')}`,
+    picture: (w) => miniLine(w, totals.map((x) => x.value)),
+    body: () => [panel(heading('Running profit'), live('selected', (selected, pick) => [
+      lineChart(chartWidth(), totals, axisPounds, selected, pick, `Running profit, now ${pounds(totals.at(-1).value)}`),
+      selected == null ? small('Tap or drag across the chart for details.') : detail(pounds(totals[selected].value), `Total profit, ${formatDate(totals[selected].date, today)}`),
+    ])), cards('stand', 'form', 'early')],
+  } : { id: 'money', title: 'How am I doing?', answer: 'No results', note: 'Nothing matches the filter' });
+
+  const p = project(bets, today);
+  const allDecided = bets.filter(isDecided).length;
+  if (p) {
+    const total = bets.reduce((all, b) => all + profit(b), 0);
+    const e = p.next30Days;
+    parts.push({
+      id: 'ahead', title: 'Where could this go?', answer: e.bets ? `${wholePounds(total + e.lowPence)} to ${wholePounds(total + e.highPence)}` : 'No recent bets', note: every ?? 'Likely total in 30 days', long: true,
+      picture: (w) => miniFan(w, runningProfit(bets).slice(-15).map((x) => x.value), Array.from({ length: 7 }, (_, i) => p.estimate(i * 5)).map((x) => [x.lowPence, x.highPence].map((v) => (total + v) / 100))),
+      body: () => outlookCards(p),
+    });
+  } else parts.push({ id: 'ahead', title: 'Where could this go?', ...waiting(allDecided) });
+
+  const r = losingRuns(bets, today);
+  parts.push(r ? {
+    id: 'runs', title: r.current >= 2 ? 'Is this run normal?' : "What's a normal run?", note: every ?? (r.current >= 2 ? `${r.current} losses in a row` : 'Or more, in any 30 bets'),
+    answer: r.current < 2 ? plural(r.usual, 'loss').replace('losss', 'losses') : r.chance >= 0.5 ? "Yes, it's normal" : r.chance >= 0.1 ? 'Longer than usual' : 'No, it\'s rare',
+    picture: (w) => resultStrip(w, r.results.slice(-15), '', 15),
+    body: () => [runsCard(r), cards('losses')],
+  } : { id: 'runs', title: 'Is this run normal?', ...waiting(allDecided) });
+
+  const legs = shown.filter(isDecided).flatMap((b) => b.legs);
+  const best = sections.sports?.best;
+  const bySport = legStrikeRates(legs, (l) => l.sport);
+  parts.push(sections.sports ? {
+    id: 'best', title: 'What am I best at?', answer: best ?? 'Too close to call', note: best ? 'Against its odds so far' : 'Needs more legs in more sports',
+    picture: (w) => miniBars(w, bySport.slice(0, 4).map((g) => g.rate)),
+    body: () => [[['sports', bySport], ['markets', legStrikeRates(legs, (l) => l.market)]].map(([id, groups]) => sections[id] && panel(heading(sections[id].title), legBars(groups), h('p', {}, sections[id].text)))],
+  } : { id: 'best', title: 'What am I best at?', ...(decided < PROJECTION_MINIMUM ? waiting(decided) : { answer: 'Not yet', note: 'Needs legs with their own odds' }) });
+
+  const s = summarise(shown);
+  parts.push(sections.luck ? {
+    id: 'luck', title: 'Is it luck or skill?', answer: sections.luck.couldBeLuck ? 'Could be luck' : 'Unlikely to be luck', note: `Won ${percent(s.strikeRate)}, need ${percent(breakEvenRate(shown))}`,
+    picture: (w) => miniBars(w, [s.strikeRate, breakEvenRate(shown)], true),
+    body: () => cards('strike', 'luck'),
+  } : { id: 'luck', title: 'Is it luck or skill?', ...waiting(decided) });
+
+  const gut = instincts(shown);
+  parts.push({
+    id: 'gut', title: 'Can I trust my gut?', wide: !week, answer: gut.bands.length ? `${plural(gut.rated, 'bet')} rated` : 'Not yet', note: gut.bands.length ? 'How sure you were, and what won' : `${gut.rated} of 10 rated bets so far`,
+    picture: gut.bands.length ? (w) => miniBars(w, gut.bands.slice(-4).map((x) => x.rate)) : (w) => miniBars(w, [gut.rated / 10]),
+    body: () => [instinctsCard(shown)],
+  });
+  return parts;
+}
+
 function reportTab() {
   const { bets } = store;
-  const week = weekReport(bets, today);
-  const weekCard = week && panel(heading(`Your week, ${dayAndMonth(week.from)} to ${dayAndMonth(week.to)}`), week.lines.map((line) => h('p', {}, line)));
-  if (!bets.some(isSettled)) return [weekCard, panel(empty('No report yet', "It's written once a bet has a result."))];
-  const shown = applyFilter(ui.filter, bets, today);
-  // A projection is about all future betting, so it only appears when nothing is filtered out.
-  const sections = writeReport(shown, activeFilters(ui.filter) ? null : project(bets, today));
-  return [weekCard, filterBar(shown.length), !sections.length && panel(empty('Nothing to report', 'No matching bets have a result yet.')),
-    sections.map((s, i) => [panel(heading(s.title), h('p', {}, s.text.replace(/([+-])£/g, '$1\u2060£'))), i === 0 && instinctsCard(shown)])];
+  if (!bets.some(isSettled)) return [panel(empty('No report yet', "It's written once a bet has a result."))];
+  const half = (Math.min(innerWidth, 640) - 32 - 12) / 2 - 28;
+  const tile = (part) => h(part.body ? 'button' : 'div', {
+    ...(part.body && { type: 'button', 'data-key': `part:${part.id}`, onclick: () => { ui.reportTop = scrollY; Object.assign(ui, { selected: null, ahead: null, outcome: null }); open({ view: part.id }); } }),
+    class: `panel answer${part.wide ? ' wide' : ''}${part.body ? '' : ' waiting'}`,
+  }, h('span', { class: 'question' }, part.title), h('span', { class: `big${part.long ? ' long' : ''}` }, part.answer), h('span', { class: 'small' }, part.note),
+  part.picture && h('span', { class: 'picture', 'aria-hidden': 'true' }, part.picture(half)));
+  return [h('div', { class: 'answers' }, reportParts().map(tile)), filterBar(applyFilter(ui.filter, bets, today).length)];
+}
+
+/** One part on a page of its own, with the next one to carry on to. */
+function reportPage(view) {
+  const parts = reportParts().filter((x) => x.body);
+  const i = Math.max(0, parts.findIndex((x) => x.id === view));
+  const part = parts[i];
+  const next = parts[(i + 1) % parts.length];
+  return {
+    title: part.title,
+    body: [h('header', { class: 'headline' }, h('div', { class: `hero${part.long || part.answer.length > 9 ? ' long' : ''}` }, part.answer), muted(part.note)), part.body(),
+      next !== part && h('button', { type: 'button', class: 'panel next', onclick: () => { Object.assign(ui, { selected: null, ahead: null, outcome: null }); swap({ view: next.id }); } }, h('span', { class: 'small' }, 'Next'), h('span', { class: 'question' }, next.title))],
+  };
 }
 
 // ---- Settings ----
@@ -467,7 +655,7 @@ const TABS = { overview: ['Overview', 'chart', overview], bets: ['Bets', 'list',
 const TITLES = { settings: 'Settings', about: ABOUT.link };
 
 function showTab(tab) {
-  Object.assign(ui, { tab, selected: null });
+  Object.assign(ui, { tab, selected: null, ahead: null, outcome: null });
   draw();
   scrollTo(0, 0);
 }
@@ -478,15 +666,17 @@ function draw() {
   today = todayHere();
   if (page) {
     const { draft, note } = page;
+    const part = page.view && reportPage(page.view);
     const main = h('main', { class: 'stack' });
     const remove = async () => {
       if (await confirm('Delete this bet?', 'It will be removed from your history and charts.', 'Delete') && change(() => store.remove(draft.id), 'Bet deleted')) close();
     };
     app.replaceChildren(
-      h('div', { class: 'bar' }, iconButton('back', 'Back', () => history.back()), h('h1', {}, TITLES[page] ?? (draft?.id ? 'Edit bet' : 'Add bet')),
+      h('div', { class: 'bar' }, iconButton('back', 'Back', () => history.back()), h('h1', {}, part?.title ?? TITLES[page] ?? (draft?.id ? 'Edit bet' : 'Add bet')),
         draft?.id ? iconButton('delete', 'Delete bet', remove) : ''), main);
     if (page === 'settings') main.append(...settings());
     else if (page === 'about') main.append(...about());
+    else if (part) add(main, part.body);
     else if (page.reading) main.append(panel(h('div', { role: 'status' }, heading('Reading the slip…')), h('progress', { 'aria-label': 'Reading the slip' }), small('The first time takes longer, because it downloads the slip reader (about 5 MB). Your photo stays on this device.')));
     else drawForm(main, { draft, note, bets: store.bets, today, onSave: (bet) => { if (change(() => store.save(bet), 'Bet saved')) close(); } });
     return;
