@@ -346,7 +346,7 @@ export function losingRuns(bets, today) {
   const usual = Math.max(1, lengths.filter((x) => chance(x) >= 0.5).length);
   const before = decided.slice(0, lastWin + 1).slice(-PROJECTION_WINDOW);
   return {
-    results: decided.slice(-RUN_STRETCH).map((b) => ({ date: b.date, won: isWon(b) })), current: run.length, chance: chance(Math.max(1, run.length)), usual,
+    results: decided.slice(-RUN_STRETCH).map((b) => ({ date: b.date, won: isWon(b) })), current: run.length, oddsRate: rate, chance: chance(Math.max(1, run.length)), usual,
     usualCostPence: Math.round(usual * average(recent.map((b) => b.stakePence))),
     rows: [...shown].sort((x, y) => x - y).map((length) => ({ length, chance: chance(length), isCurrent: length === run.length && run.length >= 2 })),
     stakeInRunPence: run.length ? Math.round(average(run.map((b) => b.stakePence))) : null,
@@ -356,22 +356,21 @@ export function losingRuns(bets, today) {
 
 /** What a losing run does and doesn't say. It never hints that a win is due, because one isn't. */
 export function runLines(r) {
-  if (r.current < 2) return [`At your odds, the longest losing run in ${RUN_STRETCH} bets is usually ${r.usual} or more. At your usual stake, a run of ${r.usual} costs ${formatMoney(r.usualCostPence)}.`];
-  const often = `At your odds, a losing run of ${r.current} or more turns up in ${inTen(r.chance)} stretches of ${RUN_STRETCH} bets.`;
-  const reading = r.chance >= 0.5 ? "That's a normal part of betting at these prices, so on its own it doesn't mean your picks have got worse."
-    : r.chance >= 0.1 ? "It's a longer run than usual, but luck alone still does this."
-      : "Luck alone rarely does this, so it's worth looking at which bets are losing.";
+  if (r.current < 2) return [`A losing run that long is normal at your odds. It would cost you about ${formatMoney(r.usualCostPence)}.`];
+  const reading = r.chance >= 0.5 ? `At your odds, about ${Math.round((1 - r.oddsRate) * 10)} in 10 bets lose, so runs like this happen.`
+    : r.chance >= 0.1 ? 'It could still just be bad luck.'
+      : 'Bad luck alone rarely does this. Look at which bets are losing.';
   const [now, before] = [r.stakeInRunPence, r.stakeBeforePence];
   const stakes = before == null ? null
-    : now > before * 1.05 ? `Your stakes have averaged ${formatMoney(now)} in this run, up from ${formatMoney(before)} before it. Bigger stakes make a run cost more.`
-      : "You haven't raised your stakes to chase it, which keeps the cost of a run down.";
-  return [`${often} ${reading}`, stakes, "The next bet isn't more likely to win because the last ones lost."].filter(Boolean);
+    : now > before * 1.05 ? `Your average stake has gone up from ${formatMoney(before)} to ${formatMoney(now)}, so this run is costing you more.`
+      : "You haven't raised your stakes, which keeps the cost down.";
+  return [`${reading} It doesn't mean a win is due.`, stakes].filter(Boolean);
 }
 
-/** A chance in words, such as "about 7 in 10". */
-export function inTen(chance) {
-  const tenths = Math.round(chance * 10);
-  return chance < 0.05 ? 'fewer than 1 in 20' : tenths >= 10 ? 'nearly all' : `about ${Math.max(1, tenths)} in 10`;
+/** What the forecast says. `total` is the profit so far. */
+export function aheadLines(total) {
+  const standing = total > 0 ? `${formatMoney(total)} up` : total < 0 ? `${formatMoney(-total)} down` : 'level';
+  return [`You're ${standing} now. This is where you could end up if you keep betting the same way.`];
 }
 
 // ---- Filters ----
@@ -474,41 +473,18 @@ export function writeReport(bets) {
   const decided = bets.filter(isDecided).sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1));
   if (decided.length < PROJECTION_MINIMUM) return [headline(summary), tooEarly(decided)];
   return [
-    headline(summary), strikeRate(decided), form(decided), losses(decided),
+    headline(summary), form(decided), losses(decided),
     legReport('Sports', decided, (l) => l.sport), legReport('Markets', decided, (l) => l.market),
     trust(decided),
   ].filter(Boolean);
 }
 
 function headline(s) {
-  const p = s.profitPence;
-  const outcome = p > 0 ? `You're up ${formatMoney(p)}` : p < 0 ? `You're down ${formatMoney(-p)}` : "You're exactly level";
-  const pence = Math.round(Math.abs(s.returnOnStake ?? 0) * 100);
-  const perPound = p === 0 ? '' : ` That's a ${p > 0 ? 'gain' : 'loss'} of ${pence}p for every £1 staked.`;
-  return { id: 'stand', title: 'Where you stand', text: `${outcome} after ${plural(s.settled, 'settled bet')}, with ${formatMoney(s.stakedPence)} staked.${perPound}` };
+  return { id: 'stand', title: 'So far', text: `You staked ${formatMoney(s.stakedPence)} and got ${formatMoney(s.returnedPence)} back.` };
 }
 
 function tooEarly(decided) {
-  const needed = breakEvenRate(decided);
-  const target = needed == null ? '' : ` At the odds you've taken so far, you need to win ${percent(needed)} of your bets to break even.`;
-  return {
-    id: 'early', title: 'Too early to say more',
-    text: `The full report starts at ${PROJECTION_MINIMUM} won or lost bets, and you have ${decided.length || 'none'}.${target}`,
-  };
-}
-
-function strikeRate(decided) {
-  const needed = breakEvenRate(decided);
-  const won = decided.filter(isWon).length;
-  const rate = won / decided.length;
-  const target = Math.ceil(needed * decided.length - 1e-9);
-  const verdict = rate > needed ? "That is above the line, which is why you're winning on these bets."
-    : rate < needed ? `That is below the line. You needed ${plural(target, 'win')} from these bets and got ${won}.`
-      : 'That is right on the line.';
-  return {
-    id: 'strike', title: 'Strike rate',
-    text: `You've won ${won} of ${decided.length}, or ${percent(rate)}. At your average odds of about ${(1 / needed).toFixed(2)} you need ${percent(needed)} to break even. ${verdict}`,
-  };
+  return { id: 'early', title: 'More to come', text: `The other pages open after ${PROJECTION_MINIMUM} results. You have ${decided.length || 'none'}.` };
 }
 
 function form(decided) {
@@ -518,16 +494,11 @@ function form(decided) {
   const earlier = decided.slice(0, -FORM);
   let compare = '';
   if (earlier.length >= FORM) {
-    const before = earlier.filter(isWon).length / earlier.length;
-    const change = recentWon / FORM - before;
-    const reading = Math.abs(change) < 0.1 ? 'much the same as' : change > 0 ? 'better than' : 'worse than';
-    compare = ` That is ${reading} the ${percent(before)} you won before that.`;
+    compare = ` Before that you won about ${Math.round(earlier.filter(isWon).length / earlier.length * 10)} in 10.`;
   }
-  const last = statusOf(decided.at(-1));
-  let streak = 0;
-  while (streak < decided.length && statusOf(decided.at(-1 - streak)) === last) streak++;
-  const run = streak < 2 ? '' : ` You're on a run of ${streak} ${last === 'WON' ? 'wins' : 'losses'}.`;
-  return { id: 'form', title: 'Recent form', text: `Your last ${FORM} bets had ${plural(recentWon, 'win')} and came to ${formatMoney(sum(recent, profit), true)}.${compare}${run}` };
+  const made = sum(recent, profit);
+  const outcome = made > 0 ? `and made ${formatMoney(made)}` : made < 0 ? `and lost ${formatMoney(-made)} overall` : 'and came out level';
+  return { id: 'form', title: `Your last ${FORM} bets`, text: `You won ${recentWon} ${outcome}.${compare}` };
 }
 
 function losses(decided) {
@@ -535,27 +506,29 @@ function losses(decided) {
   const lost = decided.filter((b) => statusOf(b) === 'LOST' && b.legs.every((l) => l.result !== 'PENDING'));
   if (!lost.length) return null;
   const byOne = lost.filter((b) => b.legs.filter((l) => l.result === 'LOST').length === 1).length;
-  const reading = lost.length < 5 ? ''
-    : byOne * 2 >= lost.length ? ' One leg going down is the usual way for a treble to lose, so this is normal, not bad luck.'
-      : " Most of them had two or more losing legs, so they weren't close.";
-  return { id: 'losses', title: 'How your bets lose', text: `${byOne} of ${plural(lost.length, 'losing bet')} went down by a single leg.${reading}` };
+  const reading = lost.length < 5 ? '' : byOne * 2 >= lost.length ? " That's normal for a treble." : ' Most had two or more losing legs.';
+  return { id: 'losses', title: 'How your bets lose', text: `${byOne} of ${plural(lost.length, 'losing bet')} had just one losing leg.${reading}` };
+}
+
+/** How legs did against what their odds expected, most legs first. Legs without a price of their own can't be compared. */
+export function legGroups(bets, key) {
+  const settled = bets.filter(isDecided).flatMap((b) => b.legs).filter((l) => l.odds && legDecided(l));
+  return [...groupBy(settled, (l) => key(l).trim() ? key(l) : 'Not set')]
+    .map(([name, legs]) => ({ name, won: legsWon(legs), total: legs.length, rate: legsWon(legs) / legs.length, expected: sum(legs, (l) => 1 / decimalOf(l.odds)) }))
+    .sort((a, b) => b.total - a.total || (a.name < b.name ? -1 : 1));
 }
 
 function legReport(title, decided, key) {
-  // Legs without a price of their own have nothing to be compared with.
-  const settled = decided.flatMap((b) => b.legs).filter((l) => l.odds && legDecided(l));
-  if (!settled.length) return null;
-  // Compared with what the prices implied, because a leg at 1.50 should win more often than one at 3.00.
-  const groups = [...groupBy(settled, (l) => key(l).trim() ? key(l) : 'Not set')]
-    .map(([name, legs]) => ({ name, won: legsWon(legs), total: legs.length, expected: sum(legs, (l) => 1 / decimalOf(l.odds)) }))
-    .filter((g) => g.total >= ENOUGH_LEGS)
-    .sort((a, b) => (b.won - b.expected) / b.total - (a.won - a.expected) / a.total);
-  const describe = (g) => `${g.name}: ${g.won} of ${g.total} legs won, where the odds implied about ${Math.round(g.expected)}`;
+  const all = legGroups(decided, key);
+  if (!all.length) return null;
+  // Compared with what the prices expected, because a leg at 1.50 should win more often than one at 3.00.
+  const groups = all.filter((g) => g.total >= ENOUGH_LEGS).sort((a, b) => (b.won - b.expected) / b.total - (a.won - a.expected) / a.total);
   const id = title.toLowerCase();
-  const what = title.toLowerCase().slice(0, -1);
-  if (!groups.length) return { id, title, text: `No ${what} has ${ENOUGH_LEGS} settled legs yet, so it's too soon to compare them.` };
-  if (groups.length === 1) return { id, title, text: `${describe(groups[0])}. It's the only ${what} with enough legs to judge.` };
-  return { id, title, best: groups[0].name, text: `Doing best against its odds is ${describe(groups[0])}. Doing worst is ${describe(groups.at(-1))}.` };
+  const what = id.slice(0, -1);
+  if (!groups.length) return { id, title, text: `No ${what} has ${ENOUGH_LEGS} settled legs yet.` };
+  if (groups.length === 1) return { id, title, text: `${groups[0].name} is the only ${what} with ${ENOUGH_LEGS} settled legs so far.` };
+  const best = groups[0];
+  return { id, title, best: best.name, text: `${best.won} of ${best.total} legs won. At those odds, about ${Math.round(best.expected)} is normal.` };
 }
 
 function trust(decided) {
@@ -566,11 +539,10 @@ function trust(decided) {
   // The chance of a result at least this good (or bad) if the true strike rate only just broke even.
   let chance = 0;
   for (let k = above ? won : 0; k <= (above ? n : won); k++) chance += binomial(n, k, needed);
-  const shown = chance < 0.01 ? 'less than 1%' : `about ${percent(Math.min(chance, 1))}`;
-  const side = above ? 'at least this many wins' : 'this few wins or fewer';
-  const verdict = chance > 0.05 ? "That's common enough that these results could just be luck."
-    : "That's unlikely to be luck alone, though it doesn't promise the same from here.";
-  return { id: 'luck', couldBeLuck: chance > 0.05, title: 'How sure is this?', text: `Someone who only breaks even in the long run would still get ${side} from ${n} bets ${shown} of the time. ${verdict}` };
+  const couldBeLuck = chance > 0.05;
+  const text = couldBeLuck ? (above ? "You win more often than you need to, but it's too soon to rule out luck." : 'You win less often than you need to, but it could just be bad luck.')
+    : above ? "Luck alone rarely does this well. It's still no promise for the next bet." : 'Bad luck alone rarely does this.';
+  return { id: 'luck', couldBeLuck, title: 'Luck or skill', text };
 }
 
 function binomial(n, k, p) {
@@ -590,18 +562,10 @@ export function weekReport(bets, today) {
   const made = sum(settled, profit);
   const lines = [];
   if (settled.length) {
-    const outcome = made > 0 ? `finished ${formatMoney(made)} up` : made < 0 ? `finished ${formatMoney(-made)} down` : 'finished level';
-    lines.push(`You ${outcome}, winning ${settled.filter(isWon).length} of ${settled.length} settled ${settled.length === 1 ? 'bet' : 'bets'}.`);
+    lines.push(`You won ${settled.filter(isWon).length} of ${plural(settled.length, 'bet')}.`);
     if (before.length) {
       const change = made - sum(before, profit);
       lines.push(change === 0 ? "That's the same as the week before." : `That's ${formatMoney(Math.abs(change))} ${change > 0 ? 'better' : 'worse'} than the week before.`);
-    }
-    const sports = legStrikeRates(settled.flatMap((b) => b.legs), (l) => l.sport).filter((g) => g.total >= 2).sort((a, b) => b.rate - a.rate);
-    if (sports.length) {
-      const [best, worst] = [sports[0], sports.at(-1)];
-      lines.push(best.rate === worst.rate
-        ? `${sports.map((g) => `${g.name}: ${g.won} of ${g.total} legs won`).join('. ')}.`
-        : `Your best sport was ${best.name}, with ${best.won} of ${best.total} legs won. The weakest was ${worst.name}, with ${worst.won} of ${worst.total}.`);
     }
   }
   const open = week.length - settled.length;
@@ -624,57 +588,39 @@ export function instincts(bets) {
     .map((b) => ({ confidence: b.confidence, won: isWon(b), implied: Math.min(0.99, Math.max(0.01, 1 / betDecimal(b))), late: b.ratedLate }));
   if (rated.length < ENOUGH_TO_COMPARE) {
     return {
-      rated: rated.length, bands: [],
-      lines: ["Say how sure you are when you add a bet, or open an older one to rate it, and this will show how often you're right. " +
-        `It starts at ${ENOUGH_TO_COMPARE} won or lost bets with a confidence, and you have ${rated.length || 'none'}.`],
+      rated: rated.length, bands: [], verdict: 'Not yet',
+      lines: [`Say how sure you are when you add a bet. This starts after ${ENOUGH_TO_COMPARE} rated results, and you have ${rated.length || 'none'}.`],
     };
   }
   const bands = [...groupBy(rated, (r) => Math.floor((r.confidence - 1) / BAND))].sort(([a], [b]) => a - b).map(([i, group]) => {
     const won = group.filter((r) => r.won).length;
     return { label: `${i * BAND + 5} to ${(i + 1) * BAND}% sure`, won, total: group.length, rate: won / group.length, impliedRate: average(group.map((r) => r.implied)) };
   });
-  return { rated: rated.length, bands, lines: [ranking(rated), calibration(rated), hindsight(rated), verdictOn(rated.filter((r) => !r.late))].filter(Boolean) };
-}
-
-/** How often `score` is higher for a winner than a loser, over every pair. Ties count half, so guessing gives 0.5. */
-function winnersAhead(rated, score) {
-  const won = rated.filter((r) => r.won);
-  const lost = rated.filter((r) => !r.won);
-  if (!won.length || !lost.length) return null;
-  return sum(won, (w) => sum(lost, (l) => (score(w) > score(l) ? 1 : score(w) === score(l) ? 0.5 : 0))) / (won.length * lost.length);
-}
-
-function ranking(rated) {
-  const yours = winnersAhead(rated, (r) => r.confidence);
-  if (yours == null) return "All of these bets ended the same way, so there's nothing to compare yet.";
-  return `Take any winner and any loser: you were surer of the winner ${percent(yours)} of the time. ` +
-    `Guessing would get 50%, and going by the odds alone would get ${percent(winnersAhead(rated, (r) => r.implied))}.`;
+  const [verdict, reading] = verdictOn(rated.filter((r) => !r.late));
+  return { rated: rated.length, bands, verdict, lines: [reading, calibration(rated), hindsight(rated)].filter(Boolean) };
 }
 
 function calibration(rated) {
   const sure = rated.map((r) => r.confidence / 100);
   const wonRate = rated.filter((r) => r.won).length / rated.length;
-  const error = Math.sqrt(sum(sure, (s) => s * (1 - s))) / rated.length;
-  const gap = average(sure) - wonRate;
-  const reading = gap > 2 * error ? ' You tend to be surer than the results back up.' : gap < -2 * error ? ' You tend to win more than you expect.' : '';
-  return `On average you were ${percent(average(sure))} sure, and ${percent(wonRate)} of the bets won.${reading}`;
+  return `On average you were ${percent(average(sure))} sure, and ${percent(wonRate)} won.`;
 }
 
 function hindsight(rated) {
   const late = rated.filter((r) => r.late).length;
-  return late === 0 ? null : `You rated ${late} of these ${rated.length} after the result was known. They count in the figures above, but not in the verdict below, because hindsight makes a guess look better.`;
+  return late === 0 ? null : `${late} ${late === 1 ? 'was' : 'were'} rated after the result, so the answer above leaves ${late === 1 ? 'it' : 'them'} out.`;
 }
 
-/** Only for bets rated before their result. */
+/** The answer and one line on it. Only for bets rated before their result. */
 function verdictOn(rated) {
   const won = rated.filter((r) => r.won).length;
   if (rated.length < ENOUGH_TO_JUDGE || Math.min(won, rated.length - won) < ENOUGH_OF_EACH) {
-    return `It's too soon to judge your instincts. That takes ${ENOUGH_TO_JUDGE} bets rated before the result, with at least ${ENOUGH_OF_EACH} wins and ${ENOUGH_OF_EACH} losses.`;
+    return ['Too soon to say', `It takes ${ENOUGH_TO_JUDGE} bets rated before the result, with ${ENOUGH_OF_EACH} wins and ${ENOUGH_OF_EACH} losses.`];
   }
   const z = beyondTheOdds(rated);
-  if (z > UNLIKELY) return 'Your instincts look good. Even allowing for the odds, the bets you were surer of won more often, by more than luck usually explains.';
-  if (z < -UNLIKELY) return 'Your instincts look off. Allowing for the odds, the bets you were surer of won less often, by more than luck usually explains.';
-  return "Allowing for the odds, your surer bets haven't done differently enough from the rest to rule out luck.";
+  if (z > UNLIKELY) return ['It looks good', 'Your surer bets win more often, even allowing for their odds.'];
+  if (z < -UNLIKELY) return ['It looks off', 'Your surer bets win less often, even allowing for their odds.'];
+  return ['Too close to call', "Being surer hasn't made much difference so far."];
 }
 
 /** How far confidence goes with winning once the odds are accounted for, in standard errors. Instincts.kt explains the test. */

@@ -29,6 +29,7 @@ strong { font-weight: 600; }
 .big { font-size: 28px; }
 .hero { font-size: 68px; line-height: 1.05; }
 .headline { padding-bottom: 12px; }
+.headline p + p { margin-top: 8px; }
 .muted, .small { color: var(--muted); }
 .small { font-size: 14px; line-height: 1.3; }
 .error { color: var(--error); }
@@ -147,7 +148,7 @@ progress { width: 100%; accent-color: var(--accent); }
 .chart .middle { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .chart .marker.ahead { fill: var(--ink); }
 .chart.still { cursor: default; }
-.steady .chart-detail { min-height: 100px; }
+.steady .chart-detail { min-height: 104px; }
 .keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
 .key::before { content: ''; display: inline-block; width: 14px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; }
 .key.past::before { height: 2px; vertical-align: 4px; background: var(--accent); }
@@ -156,6 +157,7 @@ progress { width: 100%; accent-color: var(--accent); }
 .key.outer::before { background: color-mix(in srgb, var(--muted) 24%, var(--card)); }
 .key.up::before { background: var(--accent); }
 .key.down::before { background: var(--down); }
+.key.mark::before { width: 3px; margin-left: 5px; margin-right: 11px; background: var(--ink); }
 .fact { flex-wrap: nowrap; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
 .track.plain > div { background: var(--quiet); }
 .track.plain.current > div { background: var(--ink); }
@@ -179,3 +181,4 @@ button.answer:active, .next:active { background: var(--tone); }
 .chart .fan.solo { opacity: .45; }
 .chart .neutral { fill: var(--muted); }
 .chart .empty-bar { fill: var(--rule); }
+.track.level > div { background: var(--muted); }

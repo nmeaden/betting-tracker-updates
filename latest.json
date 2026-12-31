@@ -1,5 +1,5 @@
 {
-  "version": "0.8.11",
-  "file": "betting-tracker-0.8.11.apk",
-  "notes": "The Report is now a set of tiles. Each one asks a question and shows the answer, and tapping it opens the charts and detail. There's a new visual projection, and a page on whether a losing run is normal."
+  "version": "0.8.12",
+  "file": "betting-tracker-0.8.12.apk",
+  "notes": "The Report is easier to read. Each page now gives its answer and a line or two in plain words, and the charts have short labels."
 }

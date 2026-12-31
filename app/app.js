@@ -1,6 +1,6 @@
 import {
-  ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, applyFilter, breakEvenRate, chanceText, dayAndMonth, formatDate, formatMoney,
-  instincts, isDecided, isPickLogged, isSettled, legStrikeRates, limitUsed, losingRuns, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
+  ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, formatDate, formatMoney,
+  instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
   percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, writeReport,
 } from './domain.js';
@@ -396,16 +396,18 @@ function betsTab() {
   ];
 }
 
-function instinctsCard(bets) {
-  const found = instincts(bets);
-  return panel(heading('Your instincts'),
-    found.bands.map((band) => h('div', {},
-      spread(h('strong', {}, band.label), h('strong', {}, `${band.won} of ${band.total} won`)),
-      h('div', { class: 'track marked' }, h('div', { style: `width:${band.rate * 100}%` }), h('i', { style: `left:${band.impliedRate * 100}%` })),
-      small(`Won ${percent(band.rate)}, odds suggested ${percent(band.impliedRate)}`))),
-    found.bands.length > 0 && small('The bar is how many won. The white line is what the odds suggested.'),
-    found.lines.map((line) => h('p', {}, line)));
-}
+/** The chart's colours in a word or two each, in place of an explanation. */
+const keys = (...items) => h('div', { class: 'keys' }, items.map(([kind, text]) => h('span', { class: `key ${kind}` }, text)));
+/** One block per bet, with what the colours and direction mean. */
+const strip = (results, label) => [keys(['up', 'Won'], ['down', 'Lost']), resultStrip(chartWidth(), results, label)];
+
+/** A bar with a white line for what was expected. */
+const markedBar = (name, value, rate, expected) => h('div', {}, spread(h('strong', {}, name), h('strong', {}, value)),
+  h('div', { class: 'track marked' }, h('div', { style: `width:${rate * 100}%` }), h('i', { style: `left:${expected * 100}%` })));
+const markedKeys = () => keys(['up', 'Won'], ['mark', 'Normal for the odds']);
+
+const instinctsCards = (found) => found.bands.length > 0 && panel(heading('Do your surer bets win more?'), markedKeys(),
+  found.bands.map((band) => markedBar(band.label, `${band.won} of ${band.total}`, band.rate, band.impliedRate)));
 
 const chartWidth = () => Math.max(240, Math.min(innerWidth, 640) - 64);
 
@@ -417,7 +419,9 @@ function live(key, content) {
   return box;
 }
 
-const detail = (title, ...lines) => h('div', { class: 'chart-detail' }, h('div', { class: 'big' }, title), lines.map((line) => h('p', { class: 'muted' }, line)));
+/** A word joiner keeps the sign on the same line as its amount. */
+const keepSigns = (text) => text.replace(/([+-])£/g, '$1\u2060£');
+const detail = (title, ...lines) => h('div', { class: 'chart-detail' }, h('div', { class: 'big' }, keepSigns(title)), lines.map((line) => h('p', { class: 'muted' }, keepSigns(line))));
 
 function outlookCards(p) {
   const days = { 7: 7, 30: 30, MONTH: p.daysLeft };
@@ -450,9 +454,8 @@ function outlookCards(p) {
     const e = point.estimate;
     return [
       fanChart(chartWidth(), points, now, axisPounds, selected, pick, `Total profit, ${pounds(total)} now and most likely between ${range(last.outer)} by ${dayAndMonth(last.date)}`),
-      h('div', { class: 'keys' }, h('span', { class: 'key past' }, 'So far'), h('span', { class: 'key mid' }, 'Middle'), h('span', { class: 'key inner' }, '5 in 10 chance'), h('span', { class: 'key outer' }, '8 in 10 chance')),
-      e?.bets ? detail(range(point.outer), `8 in 10 chance your total is in this range on ${dayAndMonth(point.date)}. The middle is ${pounds(point.value)}.`,
-        `That's about ${plural(e.bets, 'more bet')} and ${formatMoney(e.stakedPence)} more staked.`)
+      keys(['past', 'So far'], ['mid', 'Average'], ['inner', 'Most likely'], ['outer', 'Likely']),
+      e?.bets ? detail(range(point.outer), `8 in 10 chance your total is in this range on ${dayAndMonth(point.date)}. Average: ${pounds(point.value)}.`)
         : detail(pounds(point.value), `Total profit, ${formatDate(point.date, today)}`),
     ];
   });
@@ -464,39 +467,43 @@ function outlookCards(p) {
     const o = outcomes[selected];
     return [
       outcomeChart(chartWidth(), outcomes, o ? selected : null, pick, `Chance of each number of wins from ${plural(end.bets, 'bet')}`),
-      h('div', { class: 'keys' }, h('span', { class: 'key down' }, 'Costs you money'), h('span', { class: 'key up' }, 'Makes money')),
-      o ? detail(`${plural(o.wins, 'win')}: ${formatMoney(o.profitPence, true)}`, `About a ${percent(o.chance)} chance.`) : small('Tap a bar to see what that many wins would come to.'),
+      keys(['down', 'You lose money'], ['up', 'You make money']),
+      o ? detail(`${plural(o.wins, 'win')}: ${formatMoney(o.profitPence, true)}`, `${percent(o.chance)} chance`) : small('Tap a bar for its profit or loss.'),
     ];
   });
 
   const fact = (label, value) => h('div', { class: 'spread fact' }, h('span', { class: 'muted' }, label), h('strong', {}, value));
+  const likeliest = outcomes.reduce((best, o) => (o.chance > best.chance ? o : best));
   return [
-    panel(heading('Where this could go'), picker, h('div', { class: 'steady' }, fan)),
-    panel(heading(`How many of ${plural(end.bets, 'bet')} might win`), bars,
-      h('p', {}, `${needed ? `You'd need ${plural(needed.wins, 'win')} to come out ahead. ` : ''}The chance of being better off than today is ${chanceText(end.chanceUp)}.`)),
+    panel(heading('Your total from here'), picker, h('div', { class: 'steady' }, fan)),
+    panel(heading(`Wins from your next ${plural(end.bets, 'bet')}`), bars,
+      h('p', {}, `Most likely: ${plural(likeliest.wins, 'win')}. ${needed ? `You need ${needed.wins} to make money (${chanceText(end.chanceUp)} chance).` : "Even winning them all wouldn't make money."}`)),
     panel(heading("How it's worked out"),
-      fact(`Won from your last ${plural(p.basedOn, 'bet')}`, `${p.won} (${percent(p.strikeRate)})`),
-      fact('What your odds suggest', percent(p.oddsRate)),
-      fact('Strike rate used here', percent(p.rate)),
-      fact('Average stake', formatMoney(p.stakePence)),
-      fact('Bets a day', p.perDay.toFixed(1)),
-      small(`${plural(p.basedOn, 'bet')} can't show your true strike rate, so this leans mostly on what your odds suggest, less about 5% a leg for the bookmaker's cut. One good or bad run then doesn't swing it far. It's an estimate, not a promise.`)),
+      fact(`Won in your last ${plural(p.basedOn, 'bet')}`, `${p.won} (${percent(p.strikeRate)})`),
+      fact('Usual win rate at your odds', percent(p.oddsRate)),
+      fact('Win rate used in this forecast', percent(p.rate)),
+      fact('Your average stake', formatMoney(p.stakePence)),
+      fact('Bets you place a day', p.perDay.toFixed(1)),
+      small("Mostly based on your odds, as that's a fairer guide than a few results. The bookmaker's cut, about 5% a leg, pulls the average down.")),
   ];
 }
 
-function runsCard(r) {
+function runsCards(r) {
   const won = r.results.filter((x) => x.won).length;
-  return panel(heading(r.current >= 2 ? `You're on a run of ${r.current} losses` : 'How long losing runs get'),
-    resultStrip(chartWidth(), r.results, `Your last ${plural(r.results.length, 'result')}, ${won} won`),
-    small(`Your last ${plural(r.results.length, 'result')}, newest on the right. Wins are above the line.`),
-    runLines(r).map((line) => h('p', {}, line)),
-    h('h3', {}, 'Chance of a losing run in any 30 bets'),
-    r.rows.map((x) => h('div', { class: 'leg-bar' },
-      spread(h('span', {}, `${x.length} or more${x.isCurrent ? ' (yours now)' : ''}`), h('strong', {}, chanceText(x.chance))),
-      h('div', { class: `track plain${x.isCurrent ? ' current' : ''}` }, h('div', { style: `width:${x.chance * 100}%` })))));
+  const results = plural(r.results.length, 'result');
+  return [
+    panel(heading(`Your last ${results}`), strip(r.results, `Your last ${results}, ${won} won`), r.results.length > 20 && spread(small('Oldest'), small('Newest'))),
+    panel(heading('Chance of losing this many in a row'), small('Or more, in any 30 bets at your odds.'),
+      r.rows.map((x) => h('div', { class: 'leg-bar' },
+        spread(h('span', {}, `${x.length} in a row${x.isCurrent ? ' (you now)' : ''}`), h('strong', {}, chanceText(x.chance))),
+        h('div', { class: `track plain${x.isCurrent ? ' current' : ''}` }, h('div', { style: `width:${x.chance * 100}%` })))))];
 }
 
-const sectionCard = (s) => panel(heading(s.title), h('p', {}, s.text.replace(/([+-])£/g, '$1\u2060£')));
+/** Sports or markets, each against what its odds expected. */
+const legsCard = (section, groups) => section && panel(heading(section.title), markedKeys(),
+  groups.map((g) => markedBar(g.name, `${g.won} of ${g.total}`, g.rate, g.expected / g.total)));
+
+const sectionCard = (s) => panel(heading(s.title), h('p', {}, keepSigns(s.text)));
 const wholePounds = (pence) => axisPounds(Math.round(pence / 100)).replace(/^(?=£[1-9])/, '+');
 const muted = (text) => h('p', { class: 'muted' }, text);
 
@@ -522,7 +529,8 @@ function reportParts() {
     parts.push({
       id: 'week', title: 'How was my week?', wide: true, answer: settled.length ? formatMoney(made, true) : 'No results', note: `${dayAndMonth(week.from)} to ${dayAndMonth(week.to)}`,
       picture: (w) => resultStrip(w, settled.filter(isDecided).map((b) => ({ won: statusOf(b) === 'WON' })), '', 7),
-      body: () => [panel(heading(`${dayAndMonth(week.from)} to ${dayAndMonth(week.to)}`), week.lines.map((line) => h('p', {}, line)))],
+      lead: week.lines,
+      body: () => settled.some(isDecided) && panel(heading("That week's bets"), strip(settled.filter(isDecided).map((b) => ({ won: statusOf(b) === 'WON' })), plural(settled.length, 'settled bet'))),
     });
   }
 
@@ -530,10 +538,11 @@ function reportParts() {
   parts.push(totals.length ? {
     id: 'money', title: 'How am I doing?', answer: pounds(totals.at(-1).value), note: `${plural(summarise(shown).settled, 'settled bet')}`,
     picture: (w) => miniLine(w, totals.map((x) => x.value)),
-    body: () => [panel(heading('Running profit'), live('selected', (selected, pick) => [
+    lead: [sections.stand.text],
+    body: () => [panel(heading('Your profit over time'), live('selected', (selected, pick) => [
       lineChart(chartWidth(), totals, axisPounds, selected, pick, `Running profit, now ${pounds(totals.at(-1).value)}`),
-      selected == null ? small('Tap or drag across the chart for details.') : detail(pounds(totals[selected].value), `Total profit, ${formatDate(totals[selected].date, today)}`),
-    ])), cards('stand', 'form', 'early')],
+      selected == null ? small('Tap the chart to see any day.') : detail(pounds(totals[selected].value), `Total profit, ${formatDate(totals[selected].date, today)}`),
+    ])), cards('form', 'early')],
   } : { id: 'money', title: 'How am I doing?', answer: 'No results', note: 'Nothing matches the filter' });
 
   const p = project(bets, today);
@@ -544,6 +553,7 @@ function reportParts() {
     parts.push({
       id: 'ahead', title: 'Where could this go?', answer: e.bets ? `${wholePounds(total + e.lowPence)} to ${wholePounds(total + e.highPence)}` : 'No recent bets', note: every ?? 'Likely total in 30 days', long: true,
       picture: (w) => miniFan(w, runningProfit(bets).slice(-15).map((x) => x.value), Array.from({ length: 7 }, (_, i) => p.estimate(i * 5)).map((x) => [x.lowPence, x.highPence].map((v) => (total + v) / 100))),
+      lead: e.bets ? aheadLines(total) : [],
       body: () => outlookCards(p),
     });
   } else parts.push({ id: 'ahead', title: 'Where could this go?', ...waiting(allDecided) });
@@ -553,30 +563,35 @@ function reportParts() {
     id: 'runs', title: r.current >= 2 ? 'Is this run normal?' : "What's a normal run?", note: every ?? (r.current >= 2 ? `${r.current} losses in a row` : 'Or more, in any 30 bets'),
     answer: r.current < 2 ? plural(r.usual, 'loss').replace('losss', 'losses') : r.chance >= 0.5 ? "Yes, it's normal" : r.chance >= 0.1 ? 'Longer than usual' : 'No, it\'s rare',
     picture: (w) => resultStrip(w, r.results.slice(-15), '', 15),
-    body: () => [runsCard(r), cards('losses')],
+    lead: runLines(r),
+    body: () => [runsCards(r), cards('losses')],
   } : { id: 'runs', title: 'Is this run normal?', ...waiting(allDecided) });
 
   const legs = shown.filter(isDecided).flatMap((b) => b.legs);
   const best = sections.sports?.best;
   const bySport = legStrikeRates(legs, (l) => l.sport);
   parts.push(sections.sports ? {
-    id: 'best', title: 'What am I best at?', answer: best ?? 'Too close to call', note: best ? 'Against its odds so far' : 'Needs more legs in more sports',
+    id: 'best', title: 'What am I best at?', answer: best ?? 'Too soon to say', note: best ? 'Best compared with its odds' : 'Needs more legs in more sports',
     picture: (w) => miniBars(w, bySport.slice(0, 4).map((g) => g.rate)),
-    body: () => [[['sports', bySport], ['markets', legStrikeRates(legs, (l) => l.market)]].map(([id, groups]) => sections[id] && panel(heading(sections[id].title), legBars(groups), h('p', {}, sections[id].text)))],
+    lead: [sections.sports.text],
+    body: () => [legsCard(sections.sports, legGroups(shown, (l) => l.sport)), legsCard(sections.markets, legGroups(shown, (l) => l.market))],
   } : { id: 'best', title: 'What am I best at?', ...(decided < PROJECTION_MINIMUM ? waiting(decided) : { answer: 'Not yet', note: 'Needs legs with their own odds' }) });
 
   const s = summarise(shown);
   parts.push(sections.luck ? {
-    id: 'luck', title: 'Is it luck or skill?', answer: sections.luck.couldBeLuck ? 'Could be luck' : 'Unlikely to be luck', note: `Won ${percent(s.strikeRate)}, need ${percent(breakEvenRate(shown))}`,
+    id: 'luck', title: 'Is it luck or skill?', answer: sections.luck.couldBeLuck ? 'Could be luck' : 'Unlikely to be luck', note: `You win ${percent(s.strikeRate)}, you need ${percent(breakEvenRate(shown))}`,
     picture: (w) => miniBars(w, [s.strikeRate, breakEvenRate(shown)], true),
-    body: () => cards('strike', 'luck'),
+    lead: [sections.luck.text],
+    body: () => panel(heading('How often you win'),
+      [['You win', s.strikeRate, ''], ['Needed to come out level', breakEvenRate(shown), ' level']].map(([name, rate, kind]) => h('div', { class: 'leg-bar' }, spread(h('span', {}, name), h('strong', {}, percent(rate))), h('div', { class: `track${kind}` }, h('div', { style: `width:${rate * 100}%` }))))),
   } : { id: 'luck', title: 'Is it luck or skill?', ...waiting(decided) });
 
   const gut = instincts(shown);
   parts.push({
-    id: 'gut', title: 'Can I trust my gut?', wide: !week, answer: gut.bands.length ? `${plural(gut.rated, 'bet')} rated` : 'Not yet', note: gut.bands.length ? 'How sure you were, and what won' : `${gut.rated} of 10 rated bets so far`,
+    id: 'gut', title: 'Can I trust my gut?', wide: !week, answer: gut.verdict, note: gut.bands.length ? `From ${plural(gut.rated, 'rated bet')}` : `${gut.rated} of 10 rated bets so far`,
     picture: gut.bands.length ? (w) => miniBars(w, gut.bands.slice(-4).map((x) => x.rate)) : (w) => miniBars(w, [gut.rated / 10]),
-    body: () => [instinctsCard(shown)],
+    lead: gut.lines,
+    body: () => instinctsCards(gut),
   });
   return parts;
 }
@@ -601,7 +616,7 @@ function reportPage(view) {
   const next = parts[(i + 1) % parts.length];
   return {
     title: part.title,
-    body: [h('header', { class: 'headline' }, h('div', { class: `hero${part.long || part.answer.length > 9 ? ' long' : ''}` }, part.answer), muted(part.note)), part.body(),
+    body: [h('header', { class: 'headline' }, h('div', { class: `hero${part.long || part.answer.length > 9 ? ' long' : ''}` }, part.answer), muted(part.note), part.lead?.map((line) => h('p', {}, keepSigns(line)))), part.body(),
       next !== part && h('button', { type: 'button', class: 'panel next', onclick: () => { Object.assign(ui, { selected: null, ahead: null, outcome: null }); swap({ view: next.id }); } }, h('span', { class: 'small' }, 'Next'), h('span', { class: 'question' }, next.title))],
   };
 }
