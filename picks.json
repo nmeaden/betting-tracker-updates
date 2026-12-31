@@ -218,7 +218,7 @@
     },
     {
       "date": "2026-12-31",
-      "note": "Place by 7:45 PM. Pays about 3.7. Prices are from US sites, so check all three.",
+      "note": "Place by 7:45 PM. Pays about 3.5. The Daniels and Thunder prices are from US sites, so check them.",
       "legs": [
         {
           "sport": "Basketball",
@@ -242,13 +242,13 @@
         },
         {
           "sport": "Basketball",
-          "event": "Orlando Magic at Indiana Pacers",
-          "market": "Player rebounds",
-          "selection": "Wendell Carter Jr. 6+ rebounds",
-          "odds": "1.34",
+          "event": "LA Clippers at Cleveland Cavaliers",
+          "market": "Player points",
+          "selection": "James Harden 15+ points",
+          "odds": "1.25",
           "start": "8 PM",
-          "chance": 78,
-          "why": "Carter has had six or more in 29 of 31 games, and in 7 of 8 without Franz Wagner. The risk is facing Ivica Zubac, a strong rebounder."
+          "chance": 82,
+          "why": "Harden has scored 15 or more in 9 of his last 10 games. The risk is Cleveland winning easily and resting him late on."
         }
       ]
     }
