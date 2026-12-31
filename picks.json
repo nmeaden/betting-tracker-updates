@@ -218,7 +218,7 @@
     },
     {
       "date": "2026-12-31",
-      "note": "Place by 7:45 PM. Pays about 3.6. The first two prices are from US sites and the third is Wednesday's price, so check all three.",
+      "note": "Place by 7:45 PM. Pays about 3.7. Prices are from US sites, so check all three.",
       "legs": [
         {
           "sport": "Basketball",
@@ -242,13 +242,13 @@
         },
         {
           "sport": "Basketball",
-          "event": "Los Angeles Lakers at New Orleans Pelicans",
+          "event": "Orlando Magic at Indiana Pacers",
           "market": "Player rebounds",
-          "selection": "Derik Queen 4+ rebounds",
-          "odds": "1.30",
-          "start": "1 AM",
-          "chance": 84,
-          "why": "Queen has had four or more rebounds in 33 of 35 games, including 10 on Wednesday, and in seven of eight on a second night running. The risk is short minutes."
+          "selection": "Wendell Carter Jr. 6+ rebounds",
+          "odds": "1.34",
+          "start": "8 PM",
+          "chance": 78,
+          "why": "Carter has had six or more in 29 of 31 games, and in 7 of 8 without Franz Wagner. The risk is facing Ivica Zubac, a strong rebounder."
         }
       ]
     }
