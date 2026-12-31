@@ -218,18 +218,8 @@
     },
     {
       "date": "2026-12-31",
-      "note": "Early pick, to be rechecked by midday. Place by 7:45 PM. Pays about 3.9. Prices are from US sites, so check them against your bookmaker.",
+      "note": "Place by 8:45 PM. Pays about 3.5. Prices for the first two are from US sites and the third is Wednesday's price, so check all three.",
       "legs": [
-        {
-          "sport": "Basketball",
-          "event": "Milwaukee Bucks at Atlanta Hawks",
-          "market": "Handicap",
-          "selection": "Atlanta Hawks -3.5",
-          "odds": "1.43",
-          "start": "8 PM",
-          "chance": 73,
-          "why": "Milwaukee have lost 15 of 17 away games by four or more, and Rollins and Kuzma are out. The risk is that Atlanta are without Jalen Johnson and only beat Chicago by one on Tuesday."
-        },
         {
           "sport": "Basketball",
           "event": "Denver Nuggets at Minnesota Timberwolves",
@@ -245,10 +235,20 @@
           "event": "Miami Heat at Oklahoma City Thunder",
           "market": "Match winner",
           "selection": "Oklahoma City Thunder win",
-          "odds": "1.73",
+          "odds": "1.75",
           "start": "1 AM",
           "chance": 65,
           "why": "Miami have lost four in a row and struggle away. The Thunder have won seven of nine and have Gilgeous-Alexander back. The risk is that Holmgren and Jalen Williams are still out."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Los Angeles Lakers at New Orleans Pelicans",
+          "market": "Player rebounds",
+          "selection": "Derik Queen 4+ rebounds",
+          "odds": "1.30",
+          "start": "1 AM",
+          "chance": 84,
+          "why": "Queen has had four or more rebounds in 33 of 35 games, including 10 on Wednesday, and in seven of eight on a second night running. The risk is short minutes."
         }
       ]
     }
