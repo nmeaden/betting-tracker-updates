@@ -218,17 +218,17 @@
     },
     {
       "date": "2026-12-31",
-      "note": "Place by 8:45 PM. Pays about 3.5. Prices for the first two are from US sites and the third is Wednesday's price, so check all three.",
+      "note": "Place by 7:45 PM. Pays about 3.6. The first two prices are from US sites and the third is Wednesday's price, so check all three.",
       "legs": [
         {
           "sport": "Basketball",
-          "event": "Denver Nuggets at Minnesota Timberwolves",
-          "market": "Handicap",
-          "selection": "Minnesota Timberwolves +5.5",
-          "odds": "1.56",
-          "start": "9 PM",
-          "chance": 70,
-          "why": "Minnesota have won or lost by five or fewer in 25 of 30 games without Edwards, and won by 12 in Denver on Monday. The risk is that Denver travel well and Minnesota have lost their last four at home."
+          "event": "Milwaukee Bucks at Atlanta Hawks",
+          "market": "Player rebounds",
+          "selection": "Dyson Daniels 8+ rebounds",
+          "odds": "1.59",
+          "start": "8 PM",
+          "chance": 72,
+          "why": "Daniels has had eight or more in 9 of 11 games without Jalen Johnson, and the Bucks give up the second most rebounds in the league. The risk is a big Hawks win cutting his minutes."
         },
         {
           "sport": "Basketball",
