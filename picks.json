@@ -215,6 +215,42 @@
           "why": "Queen has had four or more rebounds in 32 of 34 games. Detroit give up more rebounds than most teams. The risk is short minutes, as he usually comes off the floor after 15 to 25."
         }
       ]
+    },
+    {
+      "date": "2026-12-31",
+      "note": "Early pick, to be rechecked in the morning. Place by 8:45 PM. Pays about 3.4. The two player prices are estimates until the lines open, so check them.",
+      "legs": [
+        {
+          "sport": "Basketball",
+          "event": "Denver Nuggets at Minnesota Timberwolves",
+          "market": "Player points",
+          "selection": "Jaden McDaniels 15+ points",
+          "odds": "1.50",
+          "start": "9 PM",
+          "chance": 72,
+          "why": "McDaniels scored 25 in Denver on Monday and has 22 or more in all three games since Kuminga got hurt. Denver are short of forwards to guard him. The risk is a quiet night, as he missed 15 in four of his last ten."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Miami Heat at Oklahoma City Thunder",
+          "market": "Match winner",
+          "selection": "Oklahoma City Thunder win",
+          "odds": "1.73",
+          "start": "1 AM",
+          "chance": 65,
+          "why": "Miami have lost four in a row and struggle away. The Thunder have won seven of nine and have Gilgeous-Alexander back. The risk is that Holmgren and Jalen Williams are still out."
+        },
+        {
+          "sport": "Basketball",
+          "event": "Los Angeles Lakers at New Orleans Pelicans",
+          "market": "Player rebounds",
+          "selection": "Derik Queen 4+ rebounds",
+          "odds": "1.30",
+          "start": "1 AM",
+          "chance": 84,
+          "why": "Queen had four or more rebounds in 32 of 34 games before Wednesday, and had 10 and 7 against the Lakers. The risk is short minutes on the second night running."
+        }
+      ]
     }
   ]
 }
