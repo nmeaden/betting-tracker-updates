@@ -1,5 +1,5 @@
 {
-  "version": "0.8.9",
-  "file": "betting-tracker-0.8.9.apk",
-  "notes": "Reads Sky Bet slips with the stake at the bottom, and Double Chance legs. One misread letter no longer loses a leg."
+  "version": "0.8.10",
+  "file": "betting-tracker-0.8.10.apk",
+  "notes": "Switch the big figure on the Overview between total profit and total winnings, stakes included. There's also a short page on why the app is worth using, in the three-dot menu."
 }

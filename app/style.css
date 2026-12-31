@@ -58,6 +58,11 @@ button { font: 600 15px/1.2 Barlow, system-ui, sans-serif; color: inherit; curso
 button:disabled { opacity: .45; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
+a.outlined { color: inherit; font: 600 15px/1.2 Barlow, system-ui, sans-serif; text-decoration: none; }
+.about-headline { font: 700 32px/1.15 'Barlow Condensed', Barlow, sans-serif; }
+.reason strong { color: var(--accent); }
+.reason p { font-size: 15px; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips.one-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 3px 16px; }
 .chip { flex: none; min-height: 40px; padding: 6px 16px; border-radius: 99px; border: 1px solid var(--rule); background: var(--card); }

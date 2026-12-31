@@ -165,9 +165,11 @@ export function summarise(bets) {
   const won = settled.filter(isWon).length;
   const lost = settled.filter((b) => statusOf(b) === 'LOST').length;
   const staked = sum(settled, (b) => b.stakePence);
-  const profitPence = sum(settled, returned) - staked;
+  /** Everything paid back, stakes included: wins, cash outs and refunded void bets. */
+  const returnedPence = sum(settled, returned);
+  const profitPence = returnedPence - staked;
   return {
-    settled: settled.length, pending: bets.length - settled.length, won, lost, stakedPence: staked, profitPence,
+    settled: settled.length, pending: bets.length - settled.length, won, lost, stakedPence: staked, returnedPence, profitPence,
     strikeRate: won + lost === 0 ? null : won / (won + lost),
     returnOnStake: staked === 0 ? null : profitPence / staked,
   };
@@ -606,3 +608,24 @@ function beyondTheOdds(rated) {
   const spread = total((r, i) => weights[i] * (r.confidence - centre) ** 2);
   return spread < 1e-9 ? 0 : score / Math.sqrt(spread);
 }
+
+// ---- The "Why use this app?" page. domain/About.kt has the same words. ----
+
+export const ABOUT = {
+  link: 'Why use this app?',
+  headline: 'Wins are easy to remember. Losses are easy to forget.',
+  intro: 'This app keeps count of both, so you know how your betting is really going.',
+  reasons: [
+    ['The real cost', "How much you've staked in total, and whether you're up or down."],
+    ['Stay on top of it', "Small bets add up when it's a habit. Set a monthly limit and see how much of it is left."],
+    ["What's working", 'Your results by sport and market, and how often you need to win to break even.'],
+    ['Hardly any typing', 'Add a photo of a Sky Bet or bet365 slip and it fills in the bet for you to check.'],
+  ],
+  goodToKnow: [
+    "For over 18s. This is a record of your betting, not a way to bet, and it isn't connected to any bookmaker.",
+    'Picks and projections are estimates, not promises. Any bet can lose, so only bet what you can afford to lose.',
+    "Your bets are saved on this device. You don't need an account.",
+  ],
+  help: 'If betting stops being fun, the National Gambling Helpline is free and open 24 hours a day.',
+  helpline: '0808 8020 133',
+};

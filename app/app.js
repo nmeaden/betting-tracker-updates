@@ -1,5 +1,5 @@
 import {
-  NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, applyFilter, breakEvenRate, dayAndMonth, formatDate, formatMoney,
+  ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, applyFilter, breakEvenRate, dayAndMonth, formatDate, formatMoney,
   instincts, isDecided, isPickLogged, isSettled, legStrikeRates, limitUsed, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
   percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runningProfit, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, writeReport,
@@ -21,7 +21,7 @@ const isInstalled = () => matchMedia('(display-mode: standalone)').matches || na
 let store;
 let today = todayHere();
 let installPrompt = null;
-/** What is on top of the tabs: null, 'settings', a slip being read, or a bet being typed in. */
+/** What is on top of the tabs: null, 'settings', 'about', a slip being read, or a bet being typed in. */
 let page = null;
 const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, openResults: new Set(), showReasons: false };
 
@@ -65,6 +65,12 @@ function set(changes) {
 function open(next) {
   page = next;
   history.pushState({ page: true }, '');
+  draw();
+  scrollTo(0, 0);
+}
+/** Goes from one page to another in the same step, so Back returns to the tabs. */
+function swap(next) {
+  page = next;
   draw();
   scrollTo(0, 0);
 }
@@ -355,14 +361,16 @@ function overview() {
     waiting.length > 1 && button(`${plural(waiting.length - 1, 'bet')} more waiting`, () => showTab('bets')),
     pickCard(), limitCard(),
   ];
-  if (!bets.some(isSettled)) return [installCard(), top, panel(empty('Nothing to chart yet', 'Your numbers start once a bet has a result.'))];
+  if (!bets.some(isSettled)) return [installCard(), top, panel(empty('Nothing to chart yet', 'Your numbers start once a bet has a result.')), aboutLink()];
   const shown = applyFilter(ui.filter, bets, today);
   const s = summarise(shown);
   const breakEven = breakEvenRate(shown);
+  const winnings = store.settings.headline === 'WINNINGS';
   const tile = (label, value, detail) => h('div', { class: 'panel tile' }, small(label), h('div', { class: 'big' }, value), small(detail));
   return [
-    h('header', { class: 'headline' }, h('p', { class: 'muted' }, 'Profit or loss'), h('div', { class: 'hero' }, formatMoney(s.profitPence, true)),
-      h('p', { class: 'muted' }, `${formatMoney(s.stakedPence)} staked on ${plural(s.settled, 'bet')}`)),
+    h('header', { class: 'headline' }, chips('Headline', { PROFIT: 'Total profit', WINNINGS: 'Total winnings' }, (v) => (v === 'WINNINGS') === winnings, (v) => { if (change(() => store.set('headline', v))) draw(); }, { oneRow: true }),
+      h('div', { class: 'hero' }, winnings ? formatMoney(s.returnedPence) : formatMoney(s.profitPence, true)),
+      h('p', { class: 'muted' }, `${winnings ? 'Stakes included, from' : `${formatMoney(s.stakedPence)} staked on`} ${plural(s.settled, 'bet')}`)),
     installCard(), top, filterBar(shown.length),
     h('div', { class: 'tiles' }, tile('Strike rate', percent(s.strikeRate), `${s.won} of ${s.won + s.lost} won`), tile('Break even', percent(breakEven), 'at your odds'), tile('Return', percent(s.returnOnStake), 'on stake')),
     chips('Chart', CHARTS, (v) => v === ui.chart, (chart) => set({ chart }), { oneRow: true }),
@@ -433,12 +441,30 @@ function settings() {
       button('Restore a backup', restore),
       button('Export to spreadsheet', () => saveFile(`betting-tracker-${today}.csv`, 'text/csv', toCsv(store.bets)), { disabled: !has }),
       small('A backup from the Android app works here too, and the other way round.')),
+    aboutLink(),
+  ];
+}
+
+// ---- Why use this app? ----
+
+/** The quiet way in: on the Overview until there are results, and at the end of Settings. */
+const aboutLink = () => button(ABOUT.link, () => (page ? swap('about') : open('about')), { kind: 'text' });
+
+function about() {
+  return [
+    h('p', { class: 'about-headline' }, ABOUT.headline),
+    h('p', {}, ABOUT.intro),
+    panel(ABOUT.reasons.map(([title, detail]) => h('div', { class: 'reason' }, h('strong', {}, title), h('p', {}, detail)))),
+    panel(heading('Good to know'), ABOUT.goodToKnow.map(small), small(ABOUT.help),
+      h('a', { class: 'outlined', href: `tel:${ABOUT.helpline.replaceAll(' ', '')}` }, `Call ${ABOUT.helpline}`)),
   ];
 }
 
 // ---- Drawing the page ----
 
 const TABS = { overview: ['Overview', 'chart', overview], bets: ['Bets', 'list', betsTab], report: ['Report', 'report', reportTab] };
+
+const TITLES = { settings: 'Settings', about: ABOUT.link };
 
 function showTab(tab) {
   Object.assign(ui, { tab, selected: null });
@@ -457,9 +483,10 @@ function draw() {
       if (await confirm('Delete this bet?', 'It will be removed from your history and charts.', 'Delete') && change(() => store.remove(draft.id), 'Bet deleted')) close();
     };
     app.replaceChildren(
-      h('div', { class: 'bar' }, iconButton('back', 'Back', () => history.back()), h('h1', {}, page === 'settings' ? 'Settings' : draft?.id ? 'Edit bet' : 'Add bet'),
+      h('div', { class: 'bar' }, iconButton('back', 'Back', () => history.back()), h('h1', {}, TITLES[page] ?? (draft?.id ? 'Edit bet' : 'Add bet')),
         draft?.id ? iconButton('delete', 'Delete bet', remove) : ''), main);
     if (page === 'settings') main.append(...settings());
+    else if (page === 'about') main.append(...about());
     else if (page.reading) main.append(panel(h('div', { role: 'status' }, heading('Reading the slip…')), h('progress', { 'aria-label': 'Reading the slip' }), small('The first time takes longer, because it downloads the slip reader (about 5 MB). Your photo stays on this device.')));
     else drawForm(main, { draft, note, bets: store.bets, today, onSave: (bet) => { if (change(() => store.save(bet), 'Bet saved')) close(); } });
     return;
@@ -468,7 +495,7 @@ function draw() {
   const focused = document.activeElement?.dataset?.key;
   const scrolls = [...app.querySelectorAll('[data-scroll]')].map((e) => [e.dataset.scroll, e.scrollLeft]);
   app.replaceChildren(
-    h('div', { class: 'bar' }, h('h1', {}, title), iconButton('more', 'Settings and backup', () => open('settings'))),
+    h('div', { class: 'bar' }, h('h1', {}, title), iconButton('more', 'Settings, backup and more', () => open('settings'))),
     h('main', { class: 'stack' }, body()),
     h('nav', {}, Object.entries(TABS).map(([tab, [label, name]]) =>
       h('button', { type: 'button', 'data-key': `tab:${tab}`, 'aria-current': tab === ui.tab ? 'page' : null, onclick: () => showTab(tab) }, h('span', {}, icon(name)), label))));
