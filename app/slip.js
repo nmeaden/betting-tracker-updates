@@ -1,5 +1,5 @@
-// Turns the lines of text found in a slip photo into a bet. The rules match SlipReader.kt, OnePriceReader.kt, DabbleReader.kt
-// and Bet365Reader.kt in the Android app, so change them together. A line is {text, left, top, right, bottom}, in pixels.
+// Turns the lines of text found in a slip photo into a bet. The rules match SlipReader.kt, OnePriceReader.kt, DabbleReader.kt,
+// MidniteReader.kt and Bet365Reader.kt in the Android app, so change them together. A line is {text, left, top, right, bottom}, in pixels.
 import { RESULTS, decimalOf, isDate, parseMoney, parseOdds } from './domain.js';
 
 export const middle = (line) => Math.trunc((line.top + line.bottom) / 2);
@@ -37,11 +37,11 @@ const SCORE_OR_CLOCK = whole(/(FT|HT|AET|Pens|Q\d|OT|\d{1,3}['’)]|\d{1,3}|\d{1
 const FOLD = whole(/(\d{1,2})[ -]?folds?\b.*/i);
 const FOOTER = whole(/(Bet ID|Placed|Settled|Cash ?Out|Potential Returns|\d{1,2}[ -]?Folds?|Treble|Double(?!\s+Chance))\b.*/i);
 
-/** Reads a Sky Bet, bet365 or Dabble slip. Null when it doesn't look like any of them. Anything unclear is left out for the person to fill in. */
+/** Reads a Sky Bet, bet365, Dabble or Midnite slip. Null when it doesn't look like any of them. Anything unclear is left out for the person to fill in. */
 export function readSlip(lines) {
   const clean = lines.map((l) => ({ ...l, text: l.text.replace(MISREAD_AT, '@').trim() })).filter((l) => l.text).sort(byTop);
   const sorted = joinTeams(clean);
-  return readDabbleSlip(clean) ?? readBet365Slip(sorted) ?? readBetslip(sorted) ?? readSkyBetSlip(sorted) ?? readOnePriceSlip(sorted);
+  return readDabbleSlip(clean) ?? readMidniteSlip(clean) ?? readBet365Slip(sorted) ?? readBetslip(sorted) ?? readSkyBetSlip(sorted) ?? readOnePriceSlip(sorted);
 }
 
 /** A match being played is on two lines: "New Orleans Pelicans" and then "@ Brooklyn Nets". */
@@ -264,12 +264,14 @@ function amountFor(lines, label) {
     l.top >= middle(at) && l.top < at.bottom + height(at) * 3 && l.left < at.right + height(at) && l.right > at.left - height(at)), amount);
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
 function placedOn(lines) {
   const label = lines.find((l) => startsWith(l, 'Placed'));
   if (!label) return null;
   return firstOf(lines.filter((l) => sameRow(l, label)), (l) => {
     const found = DATE.exec(l.text);
-    const month = found ? ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(found[2].slice(0, 3).toLowerCase()) + 1 : 0;
+    const month = found ? MONTHS.indexOf(found[2].slice(0, 3).toLowerCase()) + 1 : 0;
     const date = month && `${found[3]}-${String(month).padStart(2, '0')}-${found[1].padStart(2, '0')}`;
     return isDate(date) ? date : null;
   });
@@ -455,6 +457,111 @@ export function readDabbleScreens(screens) {
   // A boost only ever raises the price.
   const at = slips.reduce((best, s, i) => (s.totalOdds && (!slips[best].totalOdds || decimalOf(s.totalOdds) > decimalOf(slips[best].totalOdds)) ? i : best), 0);
   return { at, slip: { ...slips[at], stakePence: firstOf(slips, (s) => s.stakePence) } };
+}
+
+// ---- Midnite ----
+
+const TO_RETURN = whole(/To\s?Returns?/i);
+const TOTAL_ODDS = /^Total\s?Odds\b/i;
+const TOTAL_STAKE = /^Total\s?Stake\b/i;
+/** Under the legs of a placed bet. */
+const LEGS_BUTTON = whole(/(Hide|Show)\s?Legs\b.*/i);
+/** "Double 2.01", perhaps with Midnite's logo read as a letter before it. */
+const MIDNITE_HEADER = whole(/(?:\S{1,2}\s+)?(single|double|treble|\d{1,2}[ -]?folds?)(?:\s+(\d{1,4}[.,]\d{2}))?/i);
+/** "Fulham 4+ 1.61", as the selection and its price are written together. */
+const PRICE_AFTER = /^(.*\p{L}{2}.*?)\s+(\d{1,3}[.,]\d{2}|\d{1,3}\/\d{1,3}|evens)$/iu;
+const PRICE_ALONE = whole(/\d{1,3}[.,]\d{2}|\d{1,3}\/\d{1,3}|evens/i);
+/** When the bet was placed: "1 Jan 27, 16:06". */
+const PLACED_AT = /\b(\d{1,2})\s?([A-Za-z]{3})[a-z]*\s?(\d{2}),?\s+\d{1,2}[:.]\d{2}/;
+/** Between the two teams of a match that hasn't started. */
+const STARTS = /\b\d{1,2}:\d{2}\b|^(today|tomorrow|mon|tue|wed|thu|fri|sat|sun)/i;
+const CLUBS = {
+  ARS: 'Arsenal', AVL: 'Aston Villa', BHA: 'Brighton', BOU: 'Bournemouth', BRE: 'Brentford', BUR: 'Burnley', CHE: 'Chelsea', COV: 'Coventry',
+  CRY: 'Crystal Palace', EVE: 'Everton', FUL: 'Fulham', HUL: 'Hull', IPS: 'Ipswich', LEE: 'Leeds', LEI: 'Leicester', LIV: 'Liverpool',
+  MCI: 'Manchester City', MUN: 'Manchester United', NEW: 'Newcastle', NFO: 'Nottingham Forest', SOU: 'Southampton', SUN: 'Sunderland',
+  TOT: 'Tottenham', WHU: 'West Ham', WOL: 'Wolves',
+};
+
+/** Reads a Midnite bet, from its bet slip or once it's placed. */
+function readMidniteSlip(sorted) {
+  const toReturn = sorted.find((l) => TO_RETURN.test(l.text));
+  if (toReturn && sorted.some((l) => TOTAL_ODDS.test(l.text))) return readMidniteBetslip(sorted);
+  const head = sorted.find((l) => MIDNITE_HEADER.test(l.text) && (!toReturn || l.top < toReturn.top));
+  return sorted.some((l) => LEGS_BUTTON.test(l.text)) || (toReturn && head && headerPrice(head, sorted)) ? readPlacedMidnite(sorted, head, toReturn) : null;
+}
+
+/** Its legs are laid out like Sky Bet's, with a dot between the market and the match. The totals are on rows of their own. */
+function readMidniteBetslip(sorted) {
+  const slip = readBetslip(sorted.map((l) => ({ ...l, text: l.text.replace(/\s*[·•∙⋅]\s*|\s\.\s/g, ' - ') })));
+  const across = (label, of) => {
+    const at = sorted.find((l) => label.test(l.text));
+    return at && firstOf([at, ...sorted.filter((l) => l.left >= at.right && sameRow(l, at))], of);
+  };
+  return slip && {
+    ...slip, bookmaker: 'Midnite',
+    totalOdds: across(TOTAL_ODDS, (l) => price(l.text.replace(TOTAL_ODDS, '').trim())) ?? null,
+    stakePence: across(TOTAL_STAKE, (l) => { const found = MONEY.exec(l.text); return found && parseMoney(found[1]); }) || null,
+  };
+}
+
+const headerPrice = (head, sorted) => {
+  const own = MIDNITE_HEADER.exec(head.text)[2];
+  return own ? price(own) : firstOf(sorted.filter((l) => l.left >= head.right && sameRow(l, head) && PRICE_ALONE.test(l.text)), (l) => price(l.text));
+};
+
+/**
+ * Each leg is its selection and price together, then the market underneath, then a box with the match, which has only a short
+ * code for each team: "BRE 15:00 Tomorrow CRY".
+ */
+function readPlacedMidnite(sorted, head, toReturn) {
+  const start = Math.max(head?.bottom ?? 0, toReturn?.bottom ?? 0);
+  const end = sorted.find((l) => l.top > start && (LEGS_BUTTON.test(l.text) || PLACED_AT.test(l.text)))?.top ?? Infinity;
+  const body = sorted.filter((l) => l.top >= start && middle(l) < end && !l.text.includes('£'));
+  const rows = body.flatMap((line) => {
+    const [, text, odds] = PRICE_AFTER.exec(line.text) ?? [];
+    if (odds && price(odds)) return [{ ...line, text, odds: price(odds) }];
+    if (!PRICE_ALONE.test(line.text) || !price(line.text)) return [];
+    const beside = body.filter((l) => l.right <= line.left && sameRow(l, line) && letters(l.text) >= 3).at(-1);
+    return beside ? [{ ...beside, odds: price(line.text) }] : [];
+  });
+  if (!rows.length) return null;
+  const legs = rows.map((row, i) => {
+    const selection = row.text.replace(/(\p{L})(\d+\+)/gu, '$1 $2');
+    const below = body.filter((l) => middle(l) > row.bottom && middle(l) < (rows[i + 1]?.top ?? Infinity) && l.left > row.left - height(row));
+    const words = below.filter((l) => l.left < row.left + height(l) && letters(l.text) >= 3);
+    const market = words.map((l) => l.text).join(' ');
+    const event = matchFromCodes(below.filter((l) => !words.includes(l)), selection);
+    return { selection, market, event, odds: row.odds, result: 'PENDING', sport: guessSport(event, market, `${market} ${selection}`) };
+  });
+  return {
+    legs, expectedLegs: Math.max(legs.length, head ? foldSize(MIDNITE_HEADER.exec(head.text)[1]) ?? 0 : 0), totalOdds: (head && headerPrice(head, sorted)) ?? null,
+    stakePence: amountFor(sorted, 'Stake') || null, placed: firstOf(sorted, (l) => midniteDate(l.text)), cashOutPence: null, bookmaker: 'Midnite',
+  };
+}
+
+function midniteDate(text) {
+  const [, day, month, year] = PLACED_AT.exec(text) ?? [];
+  const number = day && MONTHS.indexOf(month.toLowerCase()) + 1;
+  const date = number && `20${year}-${String(number).padStart(2, '0')}-${day.padStart(2, '0')}`;
+  return date && isDate(date) ? date : null;
+}
+
+/**
+ * The match, from the codes either side of its kick-off time. Different clubs abroad share some codes, so they are only
+ * turned into names when the selection is one of the two. That also stands in for a code that the reader missed.
+ */
+function matchFromCodes(lines, selection) {
+  const codes = lines.flatMap((l) => [...l.text.matchAll(/\b[A-Z]{3}\b/g)].map((m) => ({ code: m[0], at: l.left + (l.right - l.left) * (m.index + 1.5) / l.text.length })))
+    .sort((a, b) => a.at - b.at);
+  const time = lines.find((l) => STARTS.test(l.text) && !/\b[A-Z]{3}\b/.test(l.text));
+  const centre = time ? (time.left + time.right) / 2 : codes.length === 2 ? (codes[0].at + codes[1].at) / 2 : null;
+  if (centre === null) return '';
+  const chosen = Object.keys(CLUBS).find((code) => selection.toLowerCase().startsWith(CLUBS[code].toLowerCase()));
+  const sides = [codes.findLast((c) => c.at < centre)?.code, codes.find((c) => c.at > centre)?.code];
+  const missing = sides.findIndex((code) => !code);
+  if (missing >= 0 && chosen && CLUBS[sides[1 - missing]] && sides[1 - missing] !== chosen) sides[missing] = chosen;
+  if (!sides[0] || !sides[1]) return '';
+  return (sides.includes(chosen) && sides.every((code) => CLUBS[code]) ? sides.map((code) => CLUBS[code]) : sides).join(' v ');
 }
 
 // ---- bet365 ----

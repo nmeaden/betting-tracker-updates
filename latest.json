@@ -1,5 +1,5 @@
 {
-  "version": "0.8.22",
-  "file": "betting-tracker-0.8.22.apk",
-  "notes": "The Guide now starts from the odds and shows how often a bet has to win to get your money back. Adding a photo works the same, with simpler wording."
+  "version": "0.8.23",
+  "file": "betting-tracker-0.8.23.apk",
+  "notes": "More bet slips can be read from a photo, both before and after the bet is placed."
 }
