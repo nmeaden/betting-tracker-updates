@@ -1,6 +1,6 @@
 import {
   ABOUT, FIRST_SLIP, FOLDS, FRACTION_BANDS, GOAL, NO_FILTER, ODDS_BANDS, ODDS_FORMATS, ODDS_GUIDE, PICK_FILLED_IN, PRESETS, PROJECTION_MINIMUM, RESULTS, ROUGH_ODDS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
-  goalForecast, goalHeadline, goalLines, goalNote, goalRange, goalTakes, inTen, monthYear, outsideNote, outsideRules, perPound, rulesReport, shortMoney, yearAhead,
+  goalCheck, goalForecast, goalHeadline, goalLines, goalNote, goalRange, goalTakes, inTen, monthYear, MOST_MILESTONES, STOP_LEVEL, goalHistory, goalMilestones, goalProgress, goalReached, lossLevel, lossWords, moveGoal, nextGoal, reachedWords, startAgain, startNow, outsideNote, outsideRules, perPound, rulesReport, shortMoney, yearAhead,
   guideNeed, instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, parseMoney, parseOdds,
   percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, showOdds, situation, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, winningsLines, writeReport,
@@ -460,9 +460,9 @@ const keepSigns = (text) => text.replace(/([+-])£/g, '$1\u2060£');
 const detail = (title, ...lines) => h('div', { class: 'chart-detail' }, h('div', { class: 'big' }, keepSigns(title)), lines.map((line) => h('p', { class: 'muted' }, keepSigns(line))));
 
 /** Profit so far and where it could go over `length` days, with what it shows for the day picked. `goal` adds a line to reach, and the day it's forecast for. */
-function fanBox(p, length, { back = Math.max(14, length), step = 1, goal = null } = {}) {
+function fanBox(p, length, { back = Math.max(14, length), step = 1, goal = null, line = runningProfit(store.bets), name = 'Total profit' } = {}) {
   const from = addDays(today, -back);
-  const history = runningProfit(store.bets).filter((x) => x.date <= today);
+  const history = line.filter((x) => x.date <= today);
   const total = history.at(-1)?.value ?? 0;
   const start = history.filter((x) => x.date <= from).at(-1);
   const past = [...(start ? [{ ...start, date: from, bets: [] }] : []), ...history.filter((x) => x.date > from && x.date < today)];
@@ -485,12 +485,19 @@ function fanBox(p, length, { back = Math.max(14, length), step = 1, goal = null 
     const point = points[selected ?? points.length - 1];
     const e = point.estimate;
     return [
-      fanChart(chartWidth(), points, now, axisPounds, selected, pick, `${goal ? `${goal.label}. ` : ''}Total profit, ${pounds(total)} now ${pounds(last.value)} by ${formatDate(last.date, today)} at your win rate, or ${pounds(last.odds)} at the rate normal for your odds`, goal, outside.blip),
+      fanChart(chartWidth(), points, now, axisPounds, selected, pick, `${goal ? `${goal.label}. ` : ''}${name}, ${pounds(total)} now ${pounds(last.value)} by ${formatDate(last.date, today)} at your win rate, or ${pounds(last.odds)} at the rate normal for your odds`, goal, outside.blip),
       keys(['past', 'So far'], ['mid', 'At your win rate'], ['odds', 'Normal for your odds'], ['inner', 'Most likely'], ['outer', 'Likely'], ...outside.keys(points.slice(0, now + 1))),
       e?.bets ? detail(`${pounds(point.value)} at your win rate`, `Likely ${range(point.outer)} on ${goal ? formatDate(point.date, today) : dayAndMonth(point.date)}.`, `Normal for your odds: ${pounds(point.odds)}.`)
-        : detail(pounds(point.value), `Total profit, ${formatDate(point.date, today)}`, ...outside.notes(point)),
+        : detail(pounds(point.value), `${name}, ${formatDate(point.date, today)}`, ...outside.notes(point)),
     ];
   });
+}
+
+/** Zero sits a third of the way along, so that being below the start shows as plainly as being above it. */
+function goalBar(goal, progress) {
+  const zero = 100 / 3;
+  const width = progress < 0 ? Math.min(zero, (-progress / (goal.pence / 2)) * zero) : Math.min(100 - zero, (progress / goal.pence) * (100 - zero));
+  return h('div', { class: 'track from-zero' }, h('div', { class: progress < 0 ? 'down' : '', style: `left:${progress < 0 ? zero - width : zero}%;width:${width}%` }), h('i', { style: `left:${zero}%` }));
 }
 
 const fact = (label, value) => h('div', { class: 'spread fact' }, h('span', { class: 'muted' }, label), h('strong', {}, value));
@@ -691,15 +698,30 @@ function reportPage(view) {
 
 // ---- The long-term goal ----
 
-/** The goal on the Overview. Days without a bet and bad runs are never counted against anyone here. */
+/** Says once that the goal was reached, or that there's been another drop. It waits while a page is open. */
+async function checkGoal() {
+  const { goal, notice } = goalCheck(store.settings.goal, store.bets);
+  if (goal === store.settings.goal || page || document.querySelector('dialog')) return;
+  if (!change(() => store.set('goal', goal)) || !notice) return;
+  const progress = goalProgress(goal, store.bets);
+  if (notice === 'REACHED') {
+    const { title, text } = reachedWords(goal, progress);
+    if (await confirm(title, text, 'Choose', 'Not now') && !page) { ui.ahead = null; open('goal'); }
+  } else {
+    const { title, text, isStop } = lossWords(goal, progress);
+    await confirm(title, isStop ? `${text} ${ABOUT.help} Call ${ABOUT.helpline}.` : text, 'OK', null);
+  }
+}
+
+/** The goal on the Overview. Days without a bet are never counted against anyone here. */
 function goalCard() {
   const { goal } = store.settings;
   if (!goal) return null;
   const f = goal.isPaused ? null : goalForecast(goal, store.bets, today);
-  const total = f ? f.total : store.bets.reduce((all, b) => all + profit(b), 0);
+  const total = goalProgress(goal, store.bets);
   return h('button', { type: 'button', class: 'panel', 'data-key': 'goal', onclick: () => { ui.ahead = null; open('goal'); } },
     spread(heading(GOAL.title), h('strong', {}, `${shortMoney(Math.round(total / 100) * 100)} of ${shortMoney(goal.pence)}`)),
-    h('div', { class: 'track' }, h('div', { style: `width:${Math.min(100, Math.max(0, (100 * total) / goal.pence))}%` })),
+    goalBar(goal, total), f && total < 0 && h('p', {}, lossLevel(goal, total) >= STOP_LEVEL ? lossWords(goal, total).title : `${GOAL.below}.`),
     small(f ? goalNote(goal, f, today) : 'Paused.'));
 }
 
@@ -709,35 +731,52 @@ function goalPage() {
   const { goal } = store.settings;
   const edit = () => swap('goal-rules');
   const broken = [...outsideRules(goal, store.bets).values()];
-  const rules = panel(spread(heading('Your rules'), button('Change', edit, { kind: 'text' })),
+  const progress = goalProgress(goal, store.bets);
+  const reached = goalReached(goal, store.bets);
+  const hits = [...(goal.hits ?? []), ...(reached ? [{ pence: goal.pence, date: reached }] : [])];
+  const reachedCount = hits.length;
+  const day = (date) => formatDate(date, today);
+  const milestones = goalMilestones(goal, store.bets);
+  const sofar = panel(spread(heading('So far'), h('strong', {}, `${shortMoney(progress)} of ${shortMoney(goal.pence)}`)), goalBar(goal, progress),
+    !goal.isPaused && small(GOAL.everyTenth(goal)),
+    milestones.map((x) => fact(`${shortMoney(x.pence)} milestone`, x.date ? day(x.date) : 'Not yet')),
+    button('Change goal or milestones', edit, { key: 'change-goal' }));
+  const record = panel(heading('Altogether'), fact('Goals reached', String(reachedCount)), hits.slice(-5).map((x) => fact(`${shortMoney(x.pence)} goal`, day(x.date))),
+    fact('All your bets', formatMoney(store.bets.reduce((all, b) => all + profit(b), 0), true)));
+  const loss = progress < 0 && lossWords(goal, progress);
+  const stop = loss?.isStop && panel(heading(loss.title), h('p', {}, loss.text), small(ABOUT.help), h('a', { class: 'outlined', href: `tel:${ABOUT.helpline.replaceAll(' ', '')}` }, `Call ${ABOUT.helpline}`));
+  const choices = reached && panel(heading('What next?'), h('p', {}, GOAL.next),
+    button('Move my goal higher', () => { ui.movesGoal = true; edit(); }, { key: 'move' }),
+    button('Start again from £0', () => { if (change(() => store.set('goal', startAgain(goal, store.bets, today)), 'Started again from £0')) draw(); }, { key: 'again' }));
+  const rules = panel(spread(heading('Your rules'), button('Change', edit, { kind: 'text', key: 'change-rules' })),
     fact('Biggest stake', shortMoney(goal.stakePence)), fact('Bet type', FOLDS[goal.folds ?? 'ANY']),
     goal.lowWinPence != null && fact('Smallest win', shortMoney(goal.lowWinPence)), goal.highWinPence != null && fact('Biggest win', shortMoney(goal.highWinPence)),
     broken.length > 0 && fact('Bets outside them', String(broken.length)), broken.length > 0 && fact('Of those, after a loss', String(broken.filter((n) => n > 0).length)));
   const pause = button(goal.isPaused ? 'Carry on with this goal' : 'Pause this goal', () => { if (change(() => store.set('goal', { ...goal, isPaused: !goal.isPaused }))) draw(); }, { key: 'pause' });
   const remove = button('Remove this goal', async () => {
-    if (await confirm('Remove this goal?', 'Your bets stay as they are.', 'Remove') && change(() => store.set('goal', null), 'Goal removed')) close();
+    if (await confirm('Remove this goal?', `Your bets stay as they are.${reachedCount ? ' The count of goals you\'ve reached goes too.' : ''}`, 'Remove') && change(() => store.set('goal', null), 'Goal removed')) close();
   }, { kind: 'text' });
   const top = (title, lines, tag) => h('header', { class: 'headline' }, tag && h('span', { class: 'tag' }, tag), h('div', { class: 'hero long' }, title), muted(lines[0]), lines.slice(1).map((line) => h('p', {}, keepSigns(line))));
-  if (goal.isPaused) return [top('Paused', [`For ${shortMoney(goal.pence)} profit`, GOAL.paused]), rules, pause, remove];
+  if (goal.isPaused) return [top('Paused', [`For ${shortMoney(goal.pence)} profit`, GOAL.paused]), sofar, rules, record, pause, remove];
 
   const f = goalForecast(goal, store.bets, today);
   const isAhead = ['ON', 'FAR', 'OFF'].includes(f.state);
-  const head = top(goalHeadline(goal, f, today), goalLines(goal, f), isAhead && f.p.isEarly && `Rough guess, only ${plural(f.p.basedOn, 'result')}`);
-  if (!isAhead) return [head, rules, pause, remove];
+  const head = top(goalHeadline(goal, f, today), goalLines(goal, f), progress < 0 ? GOAL.below : isAhead && f.p.isEarly && `Rough guess, only ${plural(f.p.basedOn, 'result')}`);
+  if (!isAhead) return [head, stop, choices, sofar, rules, record, pause, remove];
 
   const length = f.days ? Math.max(180, Math.round(f.days * 1.25)) : 365;
   const { good, bad } = f.state === 'OFF' ? {} : goalRange(goal, f);
   const when = (days, otherwise) => (days ? monthYear(addDays(today, days)) : otherwise);
   const { yours, normal } = yearAhead(goal, f);
-  return [head,
-    panel(heading('Your path from here'), h('div', { class: 'steady' }, fanBox(f.p, length, { back: Math.max(14, Math.floor(length / 3)), step: Math.ceil(length / 60), goal: { value: goal.pence / 100, label: `${shortMoney(goal.pence)} goal`, date: f.days && addDays(today, f.days) } }))),
+  return [head, stop, sofar,
+    panel(heading('Your path from here'), h('div', { class: 'steady' }, fanBox(f.p, length, { back: Math.max(14, Math.floor(length / 3)), step: Math.ceil(length / 60), line: goalHistory(goal, store.bets), ...(goal.start && { name: 'Profit since you started' }), goal: { value: goal.pence / 100, label: `${shortMoney(goal.pence)} goal`, date: f.days && addDays(today, f.days) } }))),
     f.state !== 'OFF' && panel(heading('When you could get there'),
       fact('If results go well', when(good, 'Over 3 years')), fact('At your current win rate', when(f.days, 'Over 3 years')), fact('If results go badly', when(bad, 'You may never'))),
     panel(heading('Chances over the next year'),
       h('table', { class: 'chances' }, h('thead', {}, h('tr', {}, h('th', {}, h('span', { class: 'hidden' }, 'What could happen')), h('th', { scope: 'col' }, 'At your win rate'), h('th', { scope: 'col' }, 'Normal for your odds'))),
         h('tbody', {}, [[`Reach ${shortMoney(goal.pence)}`, 'reach'], ['Be down', 'down']].map(([name, key]) => h('tr', {}, h('th', { scope: 'row' }, name), [yours, normal].map((x) => h('td', {}, inTen(x[key]))))))),
       small(GOAL.never)),
-    rules, pause, remove];
+    rules, record, pause, remove];
 }
 
 function goalRules() {
@@ -745,7 +784,13 @@ function goalRules() {
   const shown = (pence) => (pence == null ? '' : plainMoney(pence).replace(/\.00$/, ''));
   let folds = goal ? goal.folds ?? 'ANY' : 3;
   const input = (pence) => h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: shown(pence), oninput: () => refresh() });
-  const [target, stake, low, high] = [goal?.pence, goal?.stakePence, goal?.lowWinPence, goal?.highWinPence].map(input);
+  const isMoving = goal && ui.movesGoal;
+  ui.movesGoal = false;
+  const [target, stake, low, high, every] = [isMoving ? nextGoal(goal) : goal?.pence, goal?.stakePence, goal?.lowWinPence, goal?.highWinPence, goal?.milestonePence].map(input);
+  const total = store.bets.reduce((all, b) => all + profit(b), 0);
+  let fromNow = false;
+  const starts = h('div');
+  const drawStarts = () => starts.replaceChildren(chips('Start from', { TOTAL: `My total now, ${formatMoney(total, true)}`, NOW: '£0' }, (v) => (v === 'NOW') === fromNow, (v) => { fromNow = v === 'NOW'; drawStarts(); }));
   const problem = h('p', { class: 'error', role: 'alert' });
   const takes = h('p', {});
   const kinds = h('div');
@@ -754,27 +799,32 @@ function goalRules() {
   /** Null when it's blank, and false when it isn't an amount. */
   const amount = (box) => (box.value.trim() ? parseMoney(box.value) || false : null);
   function refresh() {
-    const [t, s, l, hi] = [target, stake, low, high].map(amount);
+    const [t, s, l, hi, m] = [target, stake, low, high, every].map(amount);
+    const isTooMany = t && m && t / m > MOST_MILESTONES;
     const isCrossed = l && hi && l > hi;
     target.setAttribute('aria-invalid', String(t === false || (showErrors && !t)));
     stake.setAttribute('aria-invalid', String(s === false || (showErrors && !s)));
+    every.setAttribute('aria-invalid', String(m === false || (showErrors && !!isTooMany)));
     low.setAttribute('aria-invalid', String(l === false));
     high.setAttribute('aria-invalid', String(hi === false || (showErrors && !!isCrossed)));
     takes.textContent = s && l && hi && !isCrossed ? goalTakes(s, l, hi, format()) : 'Fill in your stake and wins to see how often you need to win.';
-    const isReady = t && s && l !== false && hi !== false && !isCrossed;
-    problem.textContent = !showErrors || isReady ? '' : isCrossed ? 'Your smallest win is more than your biggest.' : l === false || hi === false ? 'Your wins should be amounts like 15.' : 'A goal needs a profit and a biggest stake.';
+    const isReady = t && s && l !== false && hi !== false && !isCrossed && m !== false && !isTooMany;
+    problem.textContent = !showErrors || isReady ? '' : isTooMany ? `That's more than ${MOST_MILESTONES} milestones. Try a bigger step.` : m === false ? 'Your milestone should be an amount like 25.' : isCrossed ? 'Your smallest win is more than your biggest.' : l === false || hi === false ? 'Your wins should be amounts like 15.' : 'A goal needs a profit and a biggest stake.';
     problem.hidden = !problem.textContent;
-    return isReady ? { pence: t, stakePence: s, folds: folds === 'ANY' ? null : folds, lowWinPence: l, highWinPence: hi, since: goal?.since ?? today, isPaused: goal?.isPaused ?? false } : null;
+    return isReady ? { ...(goal ?? { since: today, isPaused: false, start: null, startOffset: 0, ...(fromNow && startNow(store.bets, today)) }), pence: t, stakePence: s, folds: folds === 'ANY' ? null : folds, lowWinPence: l, highWinPence: hi, milestonePence: m } : null;
   }
   const save = () => {
     showErrors = true;
     const next = refresh();
-    if (next && change(() => store.set('goal', next), 'Goal saved')) swap('goal');
+    if (next && change(() => store.set('goal', moveGoal(goal ?? next, next, store.bets)), 'Goal saved')) swap('goal');
   };
   drawKinds();
+  drawStarts();
   refresh();
   return [
-    panel(heading('Your goal'), field('Total profit', target, '£')),
+    panel(heading('Your goal'), field('Total profit', target, '£'),
+      field('A milestone every', every, '£'), small('Milestones are steps on the way. You can leave this empty.'),
+      !goal && store.bets.some(isSettled) && starts),
     panel(heading('Your rules'), small(GOAL.sticks), field('Biggest stake', stake, '£'), kinds,
       h('div', { class: 'row' }, field('Smallest win', low, '£'), field('Biggest win', high, '£')), small('A win is your profit, without the stake. You can leave these two empty.')),
     panel(heading('What that takes'), takes, small(GOAL.noPromise)),
@@ -924,6 +974,7 @@ const iconButton = (name, label, onclick) => h('button', { type: 'button', class
 function draw() {
   drawPage();
   drawGuide();
+  checkGoal();
 }
 
 function drawPage() {

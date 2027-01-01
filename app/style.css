@@ -248,3 +248,5 @@ summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid
 .key.after::before { background: var(--blip); }
 .chart .inside { fill: var(--neutral); }
 .key.inside::before { width: 8px; height: 8px; margin: 0 9px 0 3px; vertical-align: 0; border-radius: 50%; background: var(--neutral); }
+.track.from-zero > div { position: absolute; top: 0; }
+.track.from-zero > .down { background: var(--down); }

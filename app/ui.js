@@ -118,10 +118,10 @@ export function toast(message, action) {
 }
 
 /** Resolves to true only when the person taps the named action. */
-export function confirm(title, text, action) {
+export function confirm(title, text, action, cancel = 'Cancel') {
   return new Promise((resolve) => {
     const dialog = h('dialog', { 'aria-label': title }, heading(title), h('p', {}, text),
-      h('div', { class: 'row end' }, button('Cancel', () => dialog.close(), { kind: 'text' }), button(action, () => dialog.close('yes'), { kind: 'text' })));
+      h('div', { class: 'row end' }, cancel && button(cancel, () => dialog.close(), { kind: 'text' }), button(action, () => dialog.close('yes'), { kind: 'text' })));
     dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'yes'); });
     document.body.append(dialog);
     dialog.showModal();

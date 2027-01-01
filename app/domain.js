@@ -455,6 +455,7 @@ export function aheadLines(total, p) {
 
 export const GOAL = {
   title: 'My goal', set: 'Set a long-term goal', invite: 'Pick a profit to aim for and the rules you\'ll stick to, and see where that could lead.',
+  next: 'You can move your goal, start again or leave it here.', below: 'Below your starting point', everyTenth: (goal) => `The app tells you at every ${shortMoney(Math.round(goal.pence / 10))} down, and suggests stopping at ${shortMoney(Math.round(goal.pence / 2))}.`,
   sticks: 'The forecast sticks to these.', noPromise: "Most people who bet lose over time, so a goal isn't a promise.",
   never: 'This is if you stick to your plan. It moves with your results and is never a guarantee.',
   paused: 'Paused. The forecast is hidden until you carry on.',
@@ -472,7 +473,9 @@ const YEAR_BETS = 4000;
 export const shortMoney = (pence) => formatMoney(pence).replace(/\.00$/, '');
 export const monthYear = (date) => `${monthName(date)} ${date.slice(0, 4)}`;
 
-/** How a bet falls outside the goal's rules, or an empty list. A goal is `{ pence, stakePence, folds, lowWinPence, highWinPence, since, isPaused }`, where the last three rules can be null. */
+/** How a bet falls outside the goal's rules, or an empty list. A goal is `{ pence, stakePence, folds, lowWinPence, highWinPence, since, isPaused }`, where the last three rules can be null.
+ * It can also have `start` (the first day whose bets count towards it, or null for every bet), `startOffset` (what that day had already made), `milestonePence`, `hits` (earlier goals reached),
+ * `seenLevel` and `seenReached` (what the person has been told). */
 export function ruleBreaks(goal, bet) {
   const win = Math.round(bet.stakePence * (betDecimal(bet) - 1));
   const { lowWinPence: low, highWinPence: high } = goal;
@@ -483,6 +486,72 @@ export function ruleBreaks(goal, bet) {
     high != null && win > high && `This would win ${shortMoney(win)}. Your biggest win is ${shortMoney(high)}.`,
   ].filter(Boolean);
 }
+
+const goalBets = (goal, bets) => (goal.start ? bets.filter((b) => b.date >= goal.start) : bets);
+
+/** The profit that counts towards the goal. */
+export const goalProgress = (goal, bets) => sum(goalBets(goal, bets), profit) - (goal.startOffset ?? 0);
+
+/** The line for the goal's chart, which starts from £0 when the goal did. */
+export const goalHistory = (goal, bets) => runningProfit(goalBets(goal, bets)).map((x) => ({ ...x, value: x.value - (goal.startOffset ?? 0) / 100 }));
+
+/** The day `pence` was first reached by a bet on or after `from`, or null. It still counts if the profit has dropped since. */
+export function reachedOn(goal, bets, pence, from = '') {
+  const counted = inOrder(goalBets(goal, bets).filter(isSettled));
+  let total = -(goal.startOffset ?? 0);
+  for (const [i, bet] of counted.entries()) {
+    total += profit(bet);
+    // What the first day had already made only adds up once all of that day is in.
+    const isPartDay = bet.date === goal.start && counted[i + 1]?.date === goal.start;
+    if (total >= pence && bet.date >= from && !isPartDay) return bet.date;
+  }
+  return null;
+}
+export const goalReached = (goal, bets) => reachedOn(goal, bets, goal.pence, goal.since);
+
+/** Each step on the way to the goal, with the day it was reached or null. */
+export const goalMilestones = (goal, bets) => (!goal.milestonePence ? []
+  : Array.from({ length: Math.ceil(goal.pence / goal.milestonePence) - 1 }, (_, i) => (i + 1) * goal.milestonePence).map((pence) => ({ pence, date: reachedOn(goal, bets, pence) })));
+export const MOST_MILESTONES = 20;
+
+/** How many tenths of the goal the profit is below the starting point. From STOP_LEVEL on, the app suggests stopping. */
+export const lossLevel = (goal, progress) => (progress < 0 ? Math.floor((-progress * 10) / goal.pence) : 0);
+export const STOP_LEVEL = 5;
+
+/** What to tell someone who is `-progress` down. It never mentions winning it back as something to do. */
+export function lossWords(goal, progress) {
+  const down = shortMoney(-progress);
+  const share = `That's ${Math.round((-progress * 100) / goal.pence)}% of your ${shortMoney(goal.pence)} goal`;
+  return lossLevel(goal, progress) >= STOP_LEVEL
+    ? { title: `You're ${down} down. Time to stop?`, text: `${share}, below where you started. If you stop now, you can't lose any more.`, isStop: true }
+    : { title: `You're ${down} below your starting point`, text: `${share}. You don't have to win it back.`, isStop: false };
+}
+export const reachedWords = (goal, progress) => ({ title: `You reached ${shortMoney(goal.pence)}`, text: `${standingNow(goal, progress)} You can move your goal, start again from £0 or leave it there. The app keeps count of the goals you reach.` });
+
+/** What to remember and what to say after the bets change: each further tenth of the goal below the start, and reaching the goal, are said once. `notice` is 'REACHED', 'LOSS' or null. */
+export function goalCheck(goal, bets) {
+  if (!goal || goal.isPaused) return { goal, notice: null };
+  const progress = goalProgress(goal, bets);
+  const level = lossLevel(goal, progress);
+  const isReached = !!goalReached(goal, bets);
+  const [seenLevel, seenReached] = [goal.seenLevel ?? 0, goal.seenReached ?? false];
+  // Back at the start, so the next time below it is news again.
+  const next = { ...goal, seenLevel: progress >= 0 ? 0 : Math.max(level, seenLevel), seenReached: isReached };
+  const notice = level > seenLevel ? 'LOSS' : isReached && !seenReached ? 'REACHED' : null;
+  return { goal: next.seenLevel === seenLevel && isReached === seenReached ? goal : next, notice };
+}
+
+const withHit = (goal, bets, isMoved) => {
+  const date = goalReached(goal, bets);
+  return date ? [...(goal.hits ?? []), { pence: goal.pence, date, isMoved }] : goal.hits ?? [];
+};
+/** A start from £0 today. What's already settled today stays out of it. */
+export const startNow = (bets, today) => ({ start: today, startOffset: sum(bets.filter((b) => b.date >= today), profit) });
+export const startAgain = (goal, bets, today) => ({ ...goal, ...startNow(bets, today), hits: withHit(goal, bets, false), seenLevel: 0, seenReached: false });
+/** `next` is `goal` with its new amounts. Moving a goal that was reached keeps it in the count. */
+export const moveGoal = (goal, next, bets) => ({ ...next, hits: next.pence > goal.pence ? withHit(goal, bets, true) : goal.hits ?? [], seenLevel: lossLevel(next, goalProgress(next, bets)) });
+/** One more step of the same size: £100, £200, £300. */
+export const nextGoal = ({ pence, hits = [] }) => pence + (hits.at(-1)?.isMoved && hits.at(-1).pence < pence ? pence - hits.at(-1).pence : pence);
 
 /** How many bets in a row had lost before this one. Void, cashed out and open bets don't count either way. Bets on the same day go in the order they were added. */
 export function lossesBefore(bets, bet) {
@@ -538,12 +607,13 @@ function firstDay(reaches) {
  * So nothing here ever shows a bigger stake getting there sooner. `days` is set only when the state is 'ON'.
  */
 export function goalForecast(goal, bets, today) {
-  const total = sum(bets, profit);
+  const total = goalProgress(goal, bets);
   const inside = bets.filter((b) => !ruleBreaks(goal, b).length);
   const results = inside.filter((b) => isDecided(b) && b.date <= today).length;
   const p = project(inside, today);
-  const at = (state, days = null) => ({ state, total, results, p, days });
-  if (total >= goal.pence) return at('REACHED');
+  const reached = goalReached(goal, bets);
+  const at = (state, days = null) => ({ state, total, results, p, days, reached });
+  if (reached || total >= goal.pence) return at('REACHED');
   if (!p) return at('WAITING');
   if (!p.perDay) return at('IDLE');
   const { bets: count, expectedPence } = p.estimate(YEAR);
@@ -600,18 +670,21 @@ export function goalHeadline(goal, f, today) {
   return { REACHED: 'You got there', WAITING: 'Not yet', IDLE: 'No recent bets', OFF: 'Not on course', FAR: `Over ${GOAL_YEARS} years`, ON: f.days && monthYear(addDays(today, f.days)) }[f.state];
 }
 
+const longDate = (date) => `${dayOfMonth(date)} ${monthYear(date)}`;
+const standingNow = (goal, total) => `You're ${total > 0 ? `${formatMoney(total)} up` : total < 0 ? `${formatMoney(-total)} down` : 'level'}${goal.start ? ` since ${longDate(goal.start)}` : ''}.`;
+
 /** What goes under it: what it's for, then a line or two on what it rests on. */
 export function goalLines(goal, f) {
   const aim = shortMoney(goal.pence);
-  const standing = f.total > 0 ? `${formatMoney(f.total)} up` : f.total < 0 ? `${formatMoney(-f.total)} down` : 'level';
+  const standing = standingNow(goal, f.total);
   const record = f.p && `You've won ${f.p.won || 'none'} of your last ${f.p.basedOn} bets`;
   const early = f.p?.isEarly && f.state !== 'REACHED' && f.state !== 'IDLE' ? `It will jump about until you have ${PROJECTION_WINDOW} results.` : '';
   switch (f.state) {
-    case 'REACHED': return [`Your goal was ${aim} profit`, `You're ${standing}. You can leave it here, or change your goal.`];
-    case 'WAITING': return [`For ${aim} profit`, `You're ${standing}. The forecast starts after ${PROJECTION_MINIMUM} results inside your rules. You have ${f.results || 'none'}.`];
-    case 'IDLE': return [`For ${aim} profit`, `You're ${standing}. There's no rush. The forecast comes back when you add a bet inside your rules.`];
-    case 'OFF': return [`For ${aim} profit at your current win rate`, [`You're ${standing}. ${record}. That isn't enough to make money at your odds.`, early].filter(Boolean).join(' ')];
-    default: return [`Where your plan could lead: ${aim} profit`, [`You're ${standing}. ${record}, and this carries on at that rate.`, early].filter(Boolean).join(' ')];
+    case 'REACHED': return [`Your goal was ${aim} profit`, `${f.reached ? `You got there on ${longDate(f.reached)}. ` : ''}${standing}`];
+    case 'WAITING': return [`For ${aim} profit`, `${standing} The forecast starts after ${PROJECTION_MINIMUM} results inside your rules. You have ${f.results || 'none'}.`];
+    case 'IDLE': return [`For ${aim} profit`, `${standing} There's no rush. The forecast comes back when you add a bet inside your rules.`];
+    case 'OFF': return [`For ${aim} profit at your current win rate`, [`${standing} ${record}. That isn't enough to make money at your odds.`, early].filter(Boolean).join(' ')];
+    default: return [`Where your plan could lead: ${aim} profit`, [`${standing} ${record}, and this carries on at that rate.`, early].filter(Boolean).join(' ')];
   }
 }
 
