@@ -1,5 +1,5 @@
 {
-  "version": "0.8.21",
-  "file": "betting-tracker-0.8.21.apk",
-  "notes": "The odds guide has its own Guide tab. Choose decimal or fractional odds in Settings. New users get arrows that show them how to add their first betslip."
+  "version": "0.8.22",
+  "file": "betting-tracker-0.8.22.apk",
+  "notes": "The Guide now starts from the odds and shows how often a bet has to win to get your money back. Adding a photo works the same, with simpler wording."
 }

@@ -765,8 +765,9 @@ function beyondTheOdds(rated) {
 /** Leads a new person to their first bet. The same words as domain/FirstSlip.kt. */
 export const FIRST_SLIP = {
   openBets: { count: 'Step 1 of 3', title: 'Add your first bet', detail: 'A screenshot of your slip does the typing for you. Tap Bets to start.' },
-  pickPhoto: { count: 'Step 2 of 3', title: 'Pick a photo of your slip', detail: 'Tap here and choose a screenshot of a Sky Bet, bet365 or Dabble bet.' },
+  pickPhoto: { count: 'Step 2 of 3', title: 'Pick a photo of your bet slip', detail: 'Tap here and choose a screenshot of it.' },
   save: { count: 'Step 3 of 3', title: 'Check it, then save', detail: 'Make sure it matches your slip, then tap Save bet at the bottom.' },
+  misread: "Some bet slips might not be read properly. If yours isn't, send the picture to the developer so it can be fixed. Hide anything personal first.",
   type: "I'll type it in",
   skip: 'Skip',
   show: 'Show me how to add a bet',
@@ -780,7 +781,7 @@ export const ABOUT = {
     ['The real cost', "How much you've staked in total, and whether you're up or down."],
     ['Stay on top of it', "Small bets add up when it's a habit. Set a monthly limit and see how much of it is left."],
     ["What's working", 'Your results by sport and market, and how often you need to win to break even.'],
-    ['Hardly any typing', 'Add a photo of a Sky Bet, bet365 or Dabble slip and it fills in the bet for you to check.'],
+    ['Hardly any typing', 'Add a photo of your bet slip and it fills in the bet for you to check.'],
   ],
   goodToKnow: [
     "For over 18s. This is a record of your betting, not a way to bet, and it isn't connected to any bookmaker.",
@@ -794,93 +795,54 @@ export const ABOUT = {
   installPage: 'https://nmeaden.github.io/betting-tracker-updates/',
 };
 
-// ---- The "Odds and chance guide" page. domain/OddsGuide.kt has the same sums and words. ----
+// ---- The "Guide" page: how often a bet has to win to break even at its odds. domain/OddsGuide.kt has the same sums and words. ----
 
 export const ODDS_GUIDE = {
-  title: 'Odds and chance guide',
-  intro: 'Find the chance of winning on the left. The “look for” odds are the lowest worth taking.',
-  columns: ['Chance', 'Break even', 'Look for', 'Too good?'],
-  zones: [
-    { title: 'Very safe', from: 95, to: 90 },
-    { title: 'Usual range for one leg', from: 85, to: 60, usual: true },
-    { title: 'In between', from: 55, to: 50 },
-    { title: 'Usual range for a treble', from: 45, to: 25, usual: true },
-    { title: 'Long shots', from: 20, to: 5 },
-  ],
-  check: 'Check a bet',
-  chance: 'Chance (%)',
+  title: 'Odds guide',
+  check: 'What do these odds need?',
   odds: 'Odds',
-  checkHint: "Type in a chance and the odds you're offered.",
-  checkProblem: 'The chance should be between 1 and 99, and the odds should look like 1.62 or 8/13.',
-  verdicts: { LEAVE_IT: 'Leave it', TOO_TIGHT: 'Too tight', GOOD_PRICE: 'Good price', TOO_GOOD: 'Looks too good, so recheck' },
-  recheckWhy: "Odds this high usually mean the chance is overrated, or there's news you've missed.",
+  hint: "Type in the odds you're offered to see how often the bet has to win.",
+  problem: 'Odds should look like 1.62 or 8/13.',
+  means: "That's just to get your money back over time. Do you really think it wins more often than that?",
+  notPrediction: "This isn't a prediction. It doesn't say how likely the bet is to win.",
+  intro: 'The shorter the odds, the more often a bet has to win to break even.',
+  often: 'almost every time',
   explanations: [
-    ['What do the columns mean?', [
-      "Break even is 100 divided by the chance. Over many bets at these odds you'd end up level.",
-      'Look for is break even plus about 2.5%, as a small cushion.',
-      'Too good is 10% or more above break even. Bookmakers rarely miss by that much, so check the team news and the chance again.',
+    ['Is this the chance of winning?', [
+      "No. It's how often bets at these odds have to win for you to get your money back over time. It doesn't say how likely your bet is to win.",
+      'The bookmaker keeps a cut in the price, so bets usually win a little less often than their odds need.',
     ]],
-    ['What are the usual ranges?', [
-      "Most legs in the app's picks are rated between 60% and 85%. The chance of all three winning together is usually between 25% and 45%.",
-      'Safer bets than that rarely have odds worth taking, and long shots rarely land.',
+    ['So is my bet worth it?', [
+      'Ask if it would really win more often than the odds need. Only you can judge that, and nobody knows for certain.',
+      "A feeling isn't much to go on. If you can't say why it would win that often, it's fine to leave it.",
     ]],
     ['How do three legs add up?', [
-      'Multiply the three odds together, and multiply the three chances too.',
-      "Three legs at 65% and 1.58 make a treble at 27% and 3.94. That's a good price, because it breaks even at about 3.64. It would still lose about 7 times in 10.",
-      '3/1 is 4.00 and 4/1 is 5.00, so those bets need to win 25% and 20% of the time to come out level.',
+      "A treble pays more, so it doesn't have to win as often. If each leg has to win 2 times in 3, all three together have to win about 3 times in 10.",
+      "It's also harder to land, because one losing leg loses the whole bet.",
     ]],
-    ['How far can I trust it?', [
-      'The guide is only as good as the chance you put in. If a 65% chance is really 60%, then 1.58 is a losing price.',
+    ['What about the daily pick?', [
+      'Tap “Why these?” on a pick to see the chance we give each leg. It comes from research, such as past results and team news.',
+      "It's still an estimate, so it can be wrong.",
     ]],
+  ],
+  zones: [
+    { title: 'Common for one leg', odds: ['1/4', '1/3', '1/2', '4/6', '1/1'] },
+    { title: 'Common for a treble', odds: ['2/1', '3/1', '4/1'] },
+    { title: 'Long shots', odds: ['9/1', '20/1'] },
   ],
 };
 
-/** What changes when odds are shown as fractions. The questions are the same, so that these swap one for one with ODDS_GUIDE.explanations. */
-export const GUIDE_IN_FRACTIONS = [
-  [
-    'Break even is the chance of losing over the chance of winning. A 60% chance loses 40% of the time, so it breaks even at 40/60, which bookmakers write as 4/6.',
-    'Look for adds about 2.5% as a small cushion, then goes up to the next fraction bookmakers use.',
-    'Too good is 10% or more above break even. Bookmakers rarely miss by that much, so check the team news and the chance again.',
-  ],
-  null,
-  [
-    'Multiply the three chances together. For the odds, turn each fraction into a decimal by dividing it and adding 1, multiply those, then take 1 off.',
-    "Three legs at 57% and 4/5 make a treble at 19% and 4.83/1. That's a good price, because it breaks even at about 4.4/1. It would still lose about 8 times in 10.",
-    'Bets at 3/1 and 4/1 need to win 25% and 20% of the time to come out level.',
-  ],
-  [
-    'The guide is only as good as the chance you put in. If a 57% chance is really 52%, then 4/5 is a losing price.',
-  ],
-];
-export const guideExplanations = (format) =>
-  (format === 'FRACTION' ? ODDS_GUIDE.explanations.map(([question, lines], i) => [question, GUIDE_IN_FRACTIONS[i] ?? lines]) : ODDS_GUIDE.explanations);
+const SIMPLE = [...[2, 3, 4, 5, 10].flatMap((of) => Array.from({ length: of - 1 }, (_, i) => [i + 1, of])), [19, 20]];
 
-/** Decimal odds in hundredths, so 158 is 1.58. */
-export function guidePrices(chance) {
-  const hundredths = (top) => Math.floor((top / chance) * 100 + 0.5 + 1e-7);
-  return { breakEven: hundredths(100), lookFor: hundredths(102.5), tooGood: hundredths(110) };
-}
-export const guideText = (hundredths) => (hundredths / 100).toFixed(2);
-
-/** The prices as they're shown. As fractions, the two to reach go up to one bookmakers use, so that taking it always counts. */
-export function guideTexts({ breakEven, lookFor, tooGood }, format) {
-  if (format !== 'FRACTION') return [breakEven, lookFor, tooGood].map(guideText);
-  const odds = (hundredths) => ({ num: hundredths - 100, den: 100 });
-  const next = (hundredths) => fractionText(USUAL_PRICES.find((o) => decimalOf(o) >= hundredths / 100 - 1e-9) ?? odds(hundredths));
-  return [fractionText(odds(breakEven)), next(lookFor), next(tooGood)];
-}
-
-export function guideVerdict(chance, odds) {
-  const { lookFor, tooGood } = guidePrices(chance);
-  // A hair's breadth of room, so odds of exactly the price shown count as reaching it.
-  const offered = decimalOf(odds) * 100 + 1e-6;
-  if (offered * chance < 10_000) return 'LEAVE_IT';
-  return offered < lookFor ? 'TOO_TIGHT' : offered < tooGood ? 'GOOD_PRICE' : 'TOO_GOOD';
-}
-
-/** Reads 65, 62.5 or 65%. Null unless it's from 1 to 99. */
-export function parseChance(text) {
-  const typed = text.trim().replace(/%$/, '').trim();
-  const chance = /^\d{1,2}(\.\d*)?$/.test(typed) ? Number(typed) : 0;
-  return chance >= 1 && chance <= 99 ? chance : null;
+/** How often a bet has to win to break even, in words like "just over 1 time in 2". */
+export function guideNeed(odds) {
+  const rate = 1 / decimalOf(odds);
+  const say = (lead, wins, of) => ({ rate, short: `${lead}${wins} in ${of}`, long: `${lead}${wins} ${wins === 1 ? 'time' : 'times'} in ${of}` });
+  if (rate > 0.95) return { rate, short: ODDS_GUIDE.often, long: ODDS_GUIDE.often };
+  if (rate < 0.1) return say('', 1, Math.round(decimalOf(odds)));
+  const far = ([wins, of]) => Math.abs(wins / of - rate);
+  // The first of any that are equal, so 3 in 5 comes before 6 in 10.
+  const [wins, of] = SIMPLE.reduce((best, next) => (far(next) < far(best) ? next : best));
+  const gap = rate - wins / of;
+  return say(Math.abs(gap) <= 0.005 ? '' : gap > 0 ? 'just over ' : 'just under ', wins, of);
 }

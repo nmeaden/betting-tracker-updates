@@ -193,22 +193,15 @@ button.answer:active, .next:active { background: var(--tone); }
 .chart .empty-bar { fill: var(--rule); }
 .track.level > div { background: var(--muted); }
 
-/* The odds and chance guide. The names of the columns stay in view while the scale scrolls. */
-.scale-row { position: relative; display: grid; grid-template-columns: 1.1fr 1fr 1.25fr 1fr; align-items: center; column-gap: 6px; min-height: 46px; padding: 5px 12px; border-top: 1px solid var(--rule); background: linear-gradient(90deg, var(--tone) var(--chance), transparent var(--chance)); font-size: 16px; font-weight: 600; text-align: center; }
-.scale-row > [aria-hidden]:nth-of-type(2) { text-align: left; }
+/* The odds guide. */
+.scale-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 5px 12px; border-top: 1px solid var(--rule); background: linear-gradient(90deg, var(--tone) var(--need), transparent var(--need)); font-size: 16px; }
 .scale-row b { font-size: 26px; }
-.scale-row .look { display: block; padding: 2px 0; border-radius: 8px; color: var(--accent); }
-.scale-head { position: sticky; top: env(safe-area-inset-top); z-index: 1; min-height: 0; padding-block: 8px; border: 0; background: var(--background); color: var(--muted); font-size: 14px; }
-.scale-head > :first-child { text-align: left; }
 .zone { border-radius: 12px; overflow: hidden; background: var(--card); }
 .zone h2 { padding: 12px; }
-.zone.usual { border: 2px solid var(--accent); }
-.zone.usual h2 { color: var(--accent); }
-.zone.usual .look { background: var(--accent); color: var(--on-accent); }
-.verdict { padding: 12px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 15px; }
-.verdict.leave_it { background: var(--down); }
-.verdict.too_tight { background: var(--quiet); color: var(--ink); }
-.verdict.too_good { background: var(--ink); color: var(--background); }
+/* No colour for good or bad, because the odds alone can't say which it is. */
+.need { display: grid; gap: 10px; padding: 12px; border-radius: 8px; background: var(--tone); font-size: 15px; }
+.dots { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); justify-content: space-between; gap: 5px; }
+.dots i { aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 50%; background: linear-gradient(90deg, var(--ink) var(--filled), transparent var(--filled)); }
 .explanations { border-radius: 12px; overflow: hidden; background: var(--card); }
 details + details { border-top: 1px solid var(--rule); }
 details p { padding: 0 16px 8px; color: var(--muted); font-size: 15px; }

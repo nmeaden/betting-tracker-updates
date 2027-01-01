@@ -1,6 +1,6 @@
 import {
   ABOUT, FIRST_SLIP, FRACTION_BANDS, NO_FILTER, ODDS_BANDS, ODDS_FORMATS, ODDS_GUIDE, PICK_FILLED_IN, PRESETS, PROJECTION_MINIMUM, RESULTS, ROUGH_ODDS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
-  guideExplanations, guidePrices, guideTexts, guideVerdict, instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, parseChance, parseMoney, parseOdds,
+  guideNeed, instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, parseMoney, parseOdds,
   percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, showOdds, situation, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, winningsLines, writeReport,
 } from './domain.js';
@@ -23,7 +23,7 @@ let today = todayHere();
 let installPrompt = null;
 /** What is on top of the tabs: null, 'settings', 'about', one part of the Report, a slip being read, or a bet being typed in. */
 let page = null;
-const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, figure: null, openResults: new Set(), showReasons: false, guideChance: '', guideOdds: '' };
+const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, figure: null, openResults: new Set(), showReasons: false, guideOdds: '' };
 
 /** Decimal or fractional odds, as chosen in the settings. */
 const format = () => store.settings.oddsFormat ?? 'DECIMAL';
@@ -142,10 +142,12 @@ function startFromPhoto() {
     open(reading);
     let draft = newDraft(today);
     let note;
+    let wasLookedAt = false;
     try {
       const { slip, left } = await readPhotos(files);
       if (slip) draft = draftWithSlip(draft, slip, store.bets.flatMap((b) => b.legs));
       note = slipNote(slip, draft, left);
+      wasLookedAt = true;
     } catch (error) {
       console.error(error);
       note = error instanceof ReaderError ? "The slip reader couldn't start. Check you're online and try again, or type the bet in." : "That picture couldn't be opened, so please type the bet in.";
@@ -153,7 +155,7 @@ function startFromPhoto() {
     // They may have gone back while it was reading.
     if (page !== reading) return;
     draft = draftShowing(draft, format());
-    page = { draft, note, original: JSON.stringify(draft) };
+    page = { draft, note, wasLookedAt, original: JSON.stringify(draft) };
     draw();
     scrollTo(0, 0);
   });
@@ -405,6 +407,7 @@ function betsTab() {
   const settled = matching.filter(isSettled);
   return [
     row(button('Start from a photo', startFromPhoto, { kind: 'filled' }), button('Type in a bet', () => openForm(newDraft(today)))),
+    small(FIRST_SLIP.misread),
     waiting.length > 0 && [heading('Waiting for a result'), waiting.map((b) => settleCard(b, false))],
     !bets.length && panel(empty('No bets yet', "Add your first bet once you've placed it.")),
     bets.some(isSettled) && [heading('Settled'), filterBar(matching.length), settled.length ? settled.map(settledCard) : panel(empty('Nothing matches', 'Try clearing a filter.'))],
@@ -701,50 +704,41 @@ function about() {
   ];
 }
 
-// ---- Odds and chance guide ----
+// ---- Odds guide ----
 
 function guide() {
   const g = ODDS_GUIDE;
-  const scaleRow = (chance) => {
-    const [breakEven, lookFor, tooGood] = guideTexts(guidePrices(chance), format());
-    // The lighter green fills as much of the row as the chance.
-    return h('div', { class: 'scale-row', style: `--chance:${chance}%` },
-      h('span', { class: 'hidden' }, `${chance}% chance: breaks even at ${breakEven}, look for ${lookFor} or more, too good from ${tooGood}`),
-      [h('b', {}, `${chance}%`), breakEven, h('b', { class: 'look' }, `${lookFor}+`), `${tooGood}+`].map((cell) => h('span', { 'aria-hidden': 'true' }, cell)));
+  const scaleRow = (odds) => {
+    const need = guideNeed(odds);
+    // The lighter green fills as much of the row as the bet has to win.
+    return h('div', { class: 'scale-row', style: `--need:${need.rate * 100}%` }, h('b', {}, showOdds(odds, format())), h('span', {}, `has to win ${need.short}`));
   };
-  const zone = ({ title, from, to, usual }) => h('section', { class: `zone${usual ? ' usual' : ''}` },
-    heading(title), Array.from({ length: (from - to) / 5 + 1 }, (_, i) => scaleRow(from - i * 5)));
   return [
     checker(),
-    h('div', { class: 'explanations' }, guideExplanations(format()).map(([question, lines]) => h('details', {}, h('summary', {}, question), lines.map((line) => h('p', {}, line))))),
+    h('div', { class: 'explanations' }, g.explanations.map(([question, lines]) => h('details', {}, h('summary', {}, question), lines.map((line) => h('p', {}, line))))),
     h('p', {}, g.intro),
-    h('div', { class: 'scale-row scale-head', 'aria-hidden': 'true' }, g.columns.map((name) => h('span', {}, name))),
-    ...g.zones.map(zone),
+    ...g.zones.map(({ title, odds }) => h('section', { class: 'zone' }, heading(title), odds.map((o) => scaleRow(parseOdds(o))))),
   ];
 }
 
-/** Says whether the odds are worth taking at a chance, as they're typed. */
+/** Says how often a bet has to win at the odds, as they're typed. */
 function checker() {
   const g = ODDS_GUIDE;
-  const result = h('div', { role: 'status' });
+  const result = h('div', { role: 'status', class: 'stack' });
   const check = () => {
-    Object.assign(ui, { guideChance: chance.value, guideOdds: price.value });
-    const [percentage, odds] = [parseChance(chance.value), parseOdds(price.value)];
-    const wrong = [[chance, percentage], [price, odds]].filter(([input, value]) => {
-      const isWrong = input.value.trim() !== '' && !value;
-      input.setAttribute('aria-invalid', String(isWrong));
-      return isWrong;
-    });
-    if (!percentage || !odds) return result.replaceChildren(h('p', {}, wrong.length ? g.checkProblem : g.checkHint));
-    const verdict = guideVerdict(percentage, odds);
-    const [breakEven, lookFor] = guideTexts(guidePrices(percentage), format());
-    return result.replaceChildren(h('div', { class: `verdict ${verdict.toLowerCase()}` }, h('div', { class: 'big' }, g.verdicts[verdict]),
-      h('p', {}, `This chance breaks even at ${breakEven}. Look for ${lookFor} or more.`), verdict === 'TOO_GOOD' && h('p', {}, g.recheckWhy)));
+    ui.guideOdds = price.value;
+    const odds = parseOdds(price.value);
+    const isWrong = price.value.trim() !== '' && !odds;
+    price.setAttribute('aria-invalid', String(isWrong));
+    if (!odds) return result.replaceChildren(h('p', {}, isWrong ? g.problem : g.hint));
+    const need = guideNeed(odds);
+    // Ten bets, with as many filled in as have to win.
+    const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: 10 }, (_, i) => h('i', { style: `--filled:${Math.min(1, Math.max(0, need.rate * 10 - i)) * 100}%` })));
+    return result.replaceChildren(h('div', { class: 'need' }, h('div', { class: 'big' }, `${showOdds(odds, format())} has to win ${need.long}`), dots, h('p', {}, g.means)), small(g.notPrediction));
   };
-  const chance = h('input', { type: 'text', value: ui.guideChance, inputmode: 'decimal', autocomplete: 'off', oninput: check });
   const price = h('input', { type: 'text', value: ui.guideOdds, inputmode: oddsKeyboard(format()), autocomplete: 'off', oninput: check });
   check();
-  return panel(heading(g.check), row(field(g.chance, chance), field(g.odds, price)), result);
+  return panel(heading(g.check), field(g.odds, price), result);
 }
 
 // ---- Leading a new person to their first bet ----
@@ -790,7 +784,7 @@ function draw() {
 function drawPage() {
   today = todayHere();
   if (page) {
-    const { draft, note } = page;
+    const { draft, note, wasLookedAt } = page;
     const part = page.view && reportPage(page.view);
     const main = h('main', { class: 'stack' });
     const remove = async () => {
@@ -807,7 +801,7 @@ function drawPage() {
       // The form replaces everything in its own box.
       const form = h('div', { class: 'stack' });
       add(main, [isGuided() && stepNote(FIRST_SLIP.save), form]);
-      drawForm(form, { draft, note, format: format(), bets: store.bets, today, onSave: (bet) => { if (change(() => store.save(bet), 'Bet saved')) close(); } });
+      drawForm(form, { draft, note, caution: wasLookedAt && FIRST_SLIP.misread, format: format(), bets: store.bets, today, onSave: (bet) => { if (change(() => store.save(bet), 'Bet saved')) close(); } });
     }
     return;
   }

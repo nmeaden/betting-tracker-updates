@@ -109,7 +109,7 @@ export function oddsWarning(d, format) {
 }
 
 /** Draws the form into `root`. `draft` is changed as the person types. */
-export function drawForm(root, { draft, bets, today, note, format, onSave }) {
+export function drawForm(root, { draft, bets, today, note, caution, format, onSave }) {
   const pastLegs = bets.flatMap((b) => b.legs);
   const sports = [...new Set([...Object.keys(MARKETS), ...pastLegs.map((l) => l.sport)])];
   let showErrors = false;
@@ -221,6 +221,7 @@ export function drawForm(root, { draft, bets, today, note, format, onSave }) {
 
   root.replaceChildren(
     note ? h('p', {}, note) : '',
+    caution ? small(caution) : '',
     panel(row(
       field('Stake', input(draft, 'stake', decimals, () => !parseMoney(draft.stake)), '£'),
       field('Date', input(draft, 'date', { type: 'date', max: addDays(today, 365) }, () => !draft.date)))),
