@@ -1,5 +1,5 @@
 // Adding and editing a bet. The rules match ui/BetForm.kt in the Android app.
-import { addDays, combinedOdds, decimalOf, exactOdds, moneyLine, parseMoney, parseOdds, plainMoney } from './domain.js';
+import { addDays, decimalOf, exactIn, exactOdds, moneyLine, parseMoney, parseOdds, plainMoney, showCombined, showOdds } from './domain.js';
 import { button, field, h, heading, panel, resultPicker, row, small, spread } from './ui.js';
 
 const MARKETS = {
@@ -26,6 +26,14 @@ export const draftFromBet = (bet) => ({
   boost: bet.boostedOdds ? exactOdds(bet.boostedOdds) : '', cashOut: bet.cashOutPence == null ? '' : plainMoney(bet.cashOutPence),
   notes: bet.notes, photo: bet.photo, confidence: bet.confidence, savedLate: bet.confidence == null ? null : bet.ratedLate,
 });
+
+/** With its odds written in the chosen format, except any that would shift. */
+export function draftShowing(draft, format) {
+  const shown = (text) => (parseOdds(text) ? exactIn(parseOdds(text), format) : text);
+  return { ...draft, legs: draft.legs.map((l) => ({ ...l, odds: shown(l.odds) })), boost: shown(draft.boost) };
+}
+/** Number keyboards have no slash. */
+export const oddsKeyboard = (format) => (format === 'FRACTION' ? 'text' : 'decimal');
 
 /** One price for the whole bet, so legs may go without. */
 const hasOnePrice = (d) => parseOdds(d.boost) !== null && d.legs.some((l) => !l.odds.trim());
@@ -89,19 +97,19 @@ export function slipNote(slip, draft, left = 0) {
 }
 
 /** Says when the legs can't be right, because they multiply to more or less than the total. */
-export function oddsWarning(d) {
+export function oddsWarning(d, format) {
   const prices = d.legs.map((l) => parseOdds(l.odds));
   if (prices.some((p) => !p)) return null;
   const product = prices.reduce((all, p) => all * decimalOf(p), 1);
   const boost = parseOdds(d.boost);
   // A boost only ever raises the price.
-  if (boost && decimalOf(boost) < product * 0.99) return `Your legs multiply to ${combinedOdds(prices)}, which is more than the total odds of ${d.boost.trim()}. Check each leg's odds.`;
+  if (boost && decimalOf(boost) < product * 0.99) return `Your legs multiply to ${showCombined(prices, format)}, which is more than the total odds of ${showOdds(boost, format)}. Check each leg's odds.`;
   if (boost || !d.slipOdds || Math.abs(decimalOf(parseOdds(d.slipOdds)) / product - 1) <= 0.01) return null;
-  return `Your legs multiply to ${combinedOdds(prices)}, but the slip says ${d.slipOdds}. Check each leg's odds.`;
+  return `Your legs multiply to ${showCombined(prices, format)}, but the slip says ${showOdds(parseOdds(d.slipOdds), format)}. Check each leg's odds.`;
 }
 
 /** Draws the form into `root`. `draft` is changed as the person types. */
-export function drawForm(root, { draft, bets, today, note, onSave }) {
+export function drawForm(root, { draft, bets, today, note, format, onSave }) {
   const pastLegs = bets.flatMap((b) => b.legs);
   const sports = [...new Set([...Object.keys(MARKETS), ...pastLegs.map((l) => l.sport)])];
   let showErrors = false;
@@ -119,6 +127,23 @@ export function drawForm(root, { draft, bets, today, note, onSave }) {
   };
   const decimals = { inputmode: 'decimal' };
   const names = { autocapitalize: 'words', spellcheck: 'false' };
+
+  /** Odds typed the other way are repeated underneath in the chosen one. */
+  function oddsField(label, target, key, [decimal, fraction], isBad) {
+    const inFractions = format === 'FRACTION';
+    const other = h('span', { class: 'small' });
+    const element = input(target, key, { inputmode: oddsKeyboard(format), placeholder: `Like ${inFractions ? fraction : decimal}` }, isBad);
+    const repeat = () => {
+      const odds = element.value.includes('/') !== inFractions && parseOdds(element.value);
+      const text = odds ? showOdds(odds, format) : '';
+      other.textContent = !text || text.toLowerCase() === element.value.trim().toLowerCase() ? '' : inFractions ? `About ${text}` : `${text} as a decimal`;
+    };
+    element.addEventListener('input', repeat);
+    repeat();
+    const box = field(label, element);
+    box.append(other);
+    return box;
+  }
 
   function legPanel(leg, i) {
     const lists = `markets-${i}`;
@@ -144,7 +169,7 @@ export function drawForm(root, { draft, bets, today, note, onSave }) {
       field('Match', input(leg, 'event', names)),
       field('Market', input(leg, 'market', { list: lists }), null), marketList,
       field('Selection', input(leg, 'selection', names, () => !leg.selection.trim())),
-      field('Odds', input(leg, 'odds', { ...decimals, placeholder: 'Like 1.91' }, () => (leg.odds.trim() ? !parseOdds(leg.odds) : !hasOnePrice(draft)))),
+      oddsField('Odds', leg, 'odds', ['1.91', '10/11'], () => (leg.odds.trim() ? !parseOdds(leg.odds) : !hasOnePrice(draft))),
       resultPicker(leg.result, `leg ${i + 1}`, (result) => { leg.result = result; refresh(); drawConfidence(); }));
   }
 
@@ -173,12 +198,12 @@ export function drawForm(root, { draft, bets, today, note, onSave }) {
   function refresh() {
     for (const element of root.querySelectorAll('input')) if (element.isBad) element.setAttribute('aria-invalid', String(element.isBad() && (showErrors || element.value.length > 2)));
     const bet = betFromDraft(draft);
-    const warning = oddsWarning(draft);
+    const warning = oddsWarning(draft, format);
     const lines = [];
     if (hasOnePrice(draft) && draft.legs.some((l) => l.result === 'VOID')) lines.push(h('p', {}, 'If the bookmaker changed the price after a leg was void, change the total odds to match.'));
     if (warning) lines.push(h('p', { class: 'error' }, warning));
     if (bet) {
-      lines.push(heading(moneyLine(bet)));
+      lines.push(heading(moneyLine(bet, format)));
       if (bet.confidence !== null && draft.savedLate === null) lines.push(h('p', {}, `Saving locks your confidence at ${bet.confidence}%.`));
     } else if (showErrors) {
       lines.push(h('p', { class: 'error', role: 'alert' }, 'Each leg needs a sport, a selection and odds, and the bet needs a stake and a date. Legs can go without odds if you fill in the total.'));
@@ -202,7 +227,7 @@ export function drawForm(root, { draft, bets, today, note, onSave }) {
     legsBox, confidenceBox,
     panel(heading('Optional'),
       small('Fill in the total odds if the bookmaker gave one price for the whole bet, like a BuildABet, or boosted the price. Legs can then be left without odds.'),
-      field('Total odds', input(draft, 'boost', { ...decimals, placeholder: 'Like 4.51' }, () => draft.boost.trim() !== '' && !parseOdds(draft.boost))),
+      oddsField('Total odds', draft, 'boost', ['4.51', '7/2'], () => draft.boost.trim() !== '' && !parseOdds(draft.boost)),
       field('Cashed out for', input(draft, 'cashOut', { ...decimals, onchange: drawConfidence }, () => draft.cashOut.trim() !== '' && parseMoney(draft.cashOut) === null), '£'),
       field('Bookmaker', input(draft, 'bookmaker', names)),
       field('Notes', input(draft, 'notes', { autocapitalize: 'sentences' }))),

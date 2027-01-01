@@ -1,14 +1,14 @@
 import {
-  ABOUT, NO_FILTER, ODDS_BANDS, ODDS_GUIDE, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
-  guidePrices, guideText, guideVerdict, instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseChance, parseMoney, parseOdds,
-  percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, situation, statusOf,
+  ABOUT, FIRST_SLIP, FRACTION_BANDS, NO_FILTER, ODDS_BANDS, ODDS_FORMATS, ODDS_GUIDE, PICK_FILLED_IN, PRESETS, PROJECTION_MINIMUM, RESULTS, ROUGH_ODDS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
+  guideExplanations, guidePrices, guideTexts, guideVerdict, instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, parseChance, parseMoney, parseOdds,
+  percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, showOdds, situation, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, winningsLines, writeReport,
 } from './domain.js';
 import { barChart, fanChart, legBars, lineChart, miniBars, miniFan, miniLine, outcomeChart, resultStrip } from './charts.js';
 import { BackupError, Store, fromBackup, toBackup, toCsv } from './store.js';
-import { draftFromBet, draftFromPick, draftWithSlip, drawForm, newDraft, slipNote } from './form.js';
+import { draftFromBet, draftFromPick, draftShowing, draftWithSlip, drawForm, newDraft, oddsKeyboard, slipNote } from './form.js';
 import { ReaderError, readPhotos } from './photo.js';
-import { add, button, chips, confirm, dot, empty, field, h, heading, icon, panel, resultPicker, row, small, spread, toast } from './ui.js';
+import { add, button, chips, confirm, dot, empty, field, h, heading, icon, panel, pointAt, resultPicker, row, small, spread, stepNote, toast } from './ui.js';
 
 const PICKS = 'https://raw.githubusercontent.com/nmeaden/betting-tracker-updates/main/picks.json';
 const USUAL_STAKE = 500;
@@ -21,9 +21,12 @@ const isInstalled = () => matchMedia('(display-mode: standalone)').matches || na
 let store;
 let today = todayHere();
 let installPrompt = null;
-/** What is on top of the tabs: null, 'settings', 'about', 'guide', one part of the Report, a slip being read, or a bet being typed in. */
+/** What is on top of the tabs: null, 'settings', 'about', one part of the Report, a slip being read, or a bet being typed in. */
 let page = null;
-const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, figure: null, openResults: new Set(), showReasons: false };
+const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, figure: null, openResults: new Set(), showReasons: false, guideChance: '', guideOdds: '' };
+
+/** Decimal or fractional odds, as chosen in the settings. */
+const format = () => store.settings.oddsFormat ?? 'DECIMAL';
 
 // ---- Changing things ----
 
@@ -75,7 +78,7 @@ function swap(next) {
   scrollTo(0, 0);
 }
 const openBet = (bet) => openForm(draftFromBet(bet));
-const openForm = (draft, note) => open({ draft, note, original: JSON.stringify(draft) });
+const openForm = (typed, note, draft = draftShowing(typed, format())) => open({ draft, note, original: JSON.stringify(draft) });
 const isChanged = () => page?.draft && JSON.stringify(page.draft) !== page.original;
 
 function close() {
@@ -149,6 +152,7 @@ function startFromPhoto() {
     }
     // They may have gone back while it was reading.
     if (page !== reading) return;
+    draft = draftShowing(draft, format());
     page = { draft, note, original: JSON.stringify(draft) };
     draw();
     scrollTo(0, 0);
@@ -165,10 +169,10 @@ function settleCard(bet, compact) {
   const showResults = !compact || ui.openResults.has(bet.id);
   return panel(
     spread(dot('PENDING', `${formatDate(bet.date, today)}: Pending`), button('Edit', () => openBet(bet), { kind: 'text', key: `edit:${bet.id}` })),
-    h('strong', {}, moneyLine(bet)),
+    h('strong', {}, moneyLine(bet, format())),
     bet.confidence != null && h('p', {}, `You're ${bet.confidence}% sure`),
     bet.legs.map((leg, i) => [
-      h('hr'), legLine(leg.selection, legDetail([leg.event, leg.market, leg.sport]), leg.odds ? oddsText(leg.odds) : ''),
+      h('hr'), legLine(leg.selection, legDetail([leg.event, leg.market, leg.sport]), leg.odds ? showOdds(leg.odds, format()) : ''),
       showResults && resultPicker(leg.result, `${leg.selection}, leg ${i + 1}`, (result) => setResult(bet, i, result)),
     ]),
     row(button('All won', () => allWon(bet), { kind: 'filled', key: `won:${bet.id}` }),
@@ -179,8 +183,8 @@ function settledCard(bet) {
   const sure = bet.confidence == null ? '' : bet.ratedLate ? `. Rated ${bet.confidence}% afterwards.` : `. You were ${bet.confidence}% sure.`;
   return h('button', { type: 'button', class: 'panel', 'data-key': `bet:${bet.id}`, onclick: () => openBet(bet) },
     spread(dot(statusOf(bet), `${formatDate(bet.date, today)}: ${STATUSES[statusOf(bet)]}`), h('b', {}, formatMoney(profit(bet), true))),
-    bet.legs.map((leg) => h('span', { class: 'settled-leg' }, h('span', {}, leg.selection), h('span', {}, leg.odds ? oddsText(leg.odds) : ''), dot(leg.result, RESULTS[leg.result]))),
-    h('span', { class: 'small' }, moneyLine(bet) + sure));
+    bet.legs.map((leg) => h('span', { class: 'settled-leg' }, h('span', {}, leg.selection), h('span', {}, leg.odds ? showOdds(leg.odds, format()) : ''), dot(leg.result, RESULTS[leg.result]))),
+    h('span', { class: 'small' }, moneyLine(bet, format()) + sure));
 }
 
 function filterBar(shown) {
@@ -217,7 +221,7 @@ function showFilters() {
         group('Result', 'statuses', STATUSES),
         group('Sport', 'sports', inUse(legs.map((l) => l.sport), f.sports)),
         group('Market', 'markets', inUse(legs.map((l) => l.market), f.markets)) ?? '',
-        group('Odds', 'oddsBands', ODDS_BANDS),
+        group('Odds', 'oddsBands', format() === 'FRACTION' ? FRACTION_BANDS : ODDS_BANDS),
         Object.keys(bookmakers).length > 1 || f.bookmakers.length ? group('Bookmaker', 'bookmakers', bookmakers) : ''),
       button(`Show ${plural(applyFilter(f, store.bets, today).length, 'bet')}`, () => dialog.close(), { kind: 'filled' }));
     dialog.querySelector('.scroll').scrollTop = scrolled;
@@ -256,6 +260,12 @@ function installCard() {
 
 // ---- Overview ----
 
+/** A pick's price is only a typical one, so it never stands alone. Shown as it was written when it can't be read. */
+function roughOdds(text) {
+  const odds = parseOdds(text);
+  return [h('small', { class: 'small' }, 'about'), odds ? showOdds(odds, format()) : text];
+}
+
 function pickCard() {
   const pick = nextPick(readPicks(store.settings.picks), today);
   if (!pick || pickKey(pick) === store.settings.skippedPick || isPickLogged(pick, store.bets)) return null;
@@ -271,11 +281,12 @@ function pickCard() {
       button(ui.showReasons ? 'Hide reasons' : 'Why these?', () => { ui.showReasons = !ui.showReasons; draw(); }, { kind: 'text', key: 'reasons' })),
     summary && h('strong', {}, summary),
     pick.legs.map((leg) => [
-      h('hr'), legLine(leg.selection, legDetail([leg.event, leg.market, leg.start]), leg.odds),
+      h('hr'), legLine(leg.selection, legDetail([leg.event, leg.market, leg.start]), roughOdds(leg.odds)),
       ui.showReasons && h('p', {}, `${leg.chance ? `Rated ${leg.chance}% to win. ` : ''}${leg.why}`),
     ]),
-    ui.showReasons && [pick.note && h('p', {}, pick.note), small('Odds and chances are estimates, so check the prices with your bookmaker.')],
-    row(button('I placed this', () => openForm(draftFromPick(pick, today), 'Filled in from the pick. Change the odds to match your bookmaker.'), { kind: 'filled' }),
+    ui.showReasons && pick.note && h('p', {}, pick.note),
+    h('hr'), h('p', {}, ROUGH_ODDS),
+    row(button('I placed this', () => openForm(draftFromPick(pick, today), PICK_FILLED_IN), { kind: 'filled' }),
       button('Not this one', () => { if (change(() => store.set('skippedPick', pickKey(pick)))) draw(); })));
 }
 
@@ -362,7 +373,7 @@ function overview() {
     waiting.length > 1 && button(`${plural(waiting.length - 1, 'bet')} more waiting`, () => showTab('bets')),
     pickCard(), limitCard(),
   ];
-  if (!bets.some(isSettled)) return [installCard(), top, panel(empty('Nothing to chart yet', 'Your numbers start once a bet has a result.')), aboutLink()];
+  if (!bets.some(isSettled)) return [installCard(), top, panel(empty('Nothing to chart yet', 'Your numbers start once a bet has a result.'), !bets.length && button(FIRST_SLIP.show, () => setGuiding(true))), aboutLink()];
   const shown = applyFilter(ui.filter, bets, today);
   const s = summarise(shown);
   const breakEven = breakEvenRate(shown);
@@ -637,16 +648,19 @@ function settings() {
   const kinds = h('div');
   const drawKinds = () => kinds.replaceChildren(chips("Count what I've", { STAKED: 'Staked', LOST: 'Lost' }, (v) => v === kind, (v) => { kind = v; saveLimit(); drawKinds(); }));
   drawKinds();
+  const formats = h('div');
+  const drawFormats = () => formats.replaceChildren(chips('How odds are shown', ODDS_FORMATS, (v) => v === format(), (v) => { change(() => store.set('oddsFormat', v)); drawFormats(); }, { oneRow: true }));
+  drawFormats();
   const has = store.bets.length > 0;
   return [
     panel(heading('Monthly limit'), small('The Overview shows how much you have left. Picks are hidden once you reach it. Leave it empty for no limit.'), field('Limit', amount, '£'), kinds),
+    panel(heading('Odds'), small('You can type odds in either way.'), formats),
     panel(heading('Your bets'),
       h('p', {}, 'Your bets are saved only on this device. Removing the app or clearing the browser\'s data deletes them, so save a backup now and then.'),
       button('Save a backup', () => saveFile(`betting-tracker-${today}.json`, 'application/json', toBackup(store.bets)), { disabled: !has }),
       button('Restore a backup', restore),
       button('Export to spreadsheet', () => saveFile(`betting-tracker-${today}.csv`, 'text/csv', toCsv(store.bets)), { disabled: !has }),
       small('A backup from the Android app works here too, and the other way round.')),
-    button(ODDS_GUIDE.link, () => swap('guide')),
     shareButton(),
     aboutLink(),
   ];
@@ -689,28 +703,23 @@ function about() {
 
 // ---- Odds and chance guide ----
 
-/** One for each step of 5%, from 95% down. */
-const BANDS = ['#2fc46b', '#4dcd62', '#6bd658', '#8bdc4e', '#a2dd49', '#b5dd45', '#cfe443', '#e9e645', '#ffdf46', '#ffcb45', '#ffb648', '#ffa04f', '#ff8c69', '#ff7d85', '#f783b4', '#cf97f0', '#b3a0f5', '#9db0fa', '#8cc4fb'];
-const VERDICT_BANDS = { LEAVE_IT: 13, TOO_TIGHT: 9, GOOD_PRICE: 2, TOO_GOOD: 15 };
-
 function guide() {
   const g = ODDS_GUIDE;
   const scaleRow = (chance) => {
-    const [breakEven, lookFor, tooGood] = Object.values(guidePrices(chance)).map(guideText);
-    return h('div', { class: 'scale-row', style: `background:${BANDS[(95 - chance) / 5]}` },
+    const [breakEven, lookFor, tooGood] = guideTexts(guidePrices(chance), format());
+    // The lighter green fills as much of the row as the chance.
+    return h('div', { class: 'scale-row', style: `--chance:${chance}%` },
       h('span', { class: 'hidden' }, `${chance}% chance: breaks even at ${breakEven}, look for ${lookFor} or more, too good from ${tooGood}`),
       [h('b', {}, `${chance}%`), breakEven, h('b', { class: 'look' }, `${lookFor}+`), `${tooGood}+`].map((cell) => h('span', { 'aria-hidden': 'true' }, cell)));
   };
-  const zone = ({ title, detail, from, to, usual }) => h('section', { class: `zone${usual ? ' usual' : ''}` },
-    h('header', {}, heading(title), small(detail)), Array.from({ length: (from - to) / 5 + 1 }, (_, i) => scaleRow(from - i * 5)));
+  const zone = ({ title, from, to, usual }) => h('section', { class: `zone${usual ? ' usual' : ''}` },
+    heading(title), Array.from({ length: (from - to) / 5 + 1 }, (_, i) => scaleRow(from - i * 5)));
   return [
     checker(),
+    h('div', { class: 'explanations' }, guideExplanations(format()).map(([question, lines]) => h('details', {}, h('summary', {}, question), lines.map((line) => h('p', {}, line))))),
     h('p', {}, g.intro),
     h('div', { class: 'scale-row scale-head', 'aria-hidden': 'true' }, g.columns.map((name) => h('span', {}, name))),
     ...g.zones.map(zone),
-    panel(heading(g.meaning), g.meanings.map(([name, detail]) => h('div', { class: 'reason' }, h('strong', {}, name), h('p', {}, detail)))),
-    panel(heading(g.trebleTitle), g.treble.map((line) => h('p', {}, line))),
-    small(g.caution),
   ];
 }
 
@@ -719,6 +728,7 @@ function checker() {
   const g = ODDS_GUIDE;
   const result = h('div', { role: 'status' });
   const check = () => {
+    Object.assign(ui, { guideChance: chance.value, guideOdds: price.value });
     const [percentage, odds] = [parseChance(chance.value), parseOdds(price.value)];
     const wrong = [[chance, percentage], [price, odds]].filter(([input, value]) => {
       const isWrong = input.value.trim() !== '' && !value;
@@ -727,21 +737,42 @@ function checker() {
     });
     if (!percentage || !odds) return result.replaceChildren(h('p', {}, wrong.length ? g.checkProblem : g.checkHint));
     const verdict = guideVerdict(percentage, odds);
-    const prices = guidePrices(percentage);
-    return result.replaceChildren(h('div', { class: 'verdict', style: `background:${BANDS[VERDICT_BANDS[verdict]]}` }, h('div', { class: 'big' }, g.verdicts[verdict]),
-      h('p', {}, `This chance breaks even at ${guideText(prices.breakEven)}. Look for ${guideText(prices.lookFor)} or more.`), verdict === 'TOO_GOOD' && h('p', {}, g.recheckWhy)));
+    const [breakEven, lookFor] = guideTexts(guidePrices(percentage), format());
+    return result.replaceChildren(h('div', { class: `verdict ${verdict.toLowerCase()}` }, h('div', { class: 'big' }, g.verdicts[verdict]),
+      h('p', {}, `This chance breaks even at ${breakEven}. Look for ${lookFor} or more.`), verdict === 'TOO_GOOD' && h('p', {}, g.recheckWhy)));
   };
-  const chance = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', oninput: check });
-  const price = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', oninput: check });
+  const chance = h('input', { type: 'text', value: ui.guideChance, inputmode: 'decimal', autocomplete: 'off', oninput: check });
+  const price = h('input', { type: 'text', value: ui.guideOdds, inputmode: oddsKeyboard(format()), autocomplete: 'off', oninput: check });
   check();
   return panel(heading(g.check), row(field(g.chance, chance), field(g.odds, price)), result);
 }
 
+// ---- Leading a new person to their first bet ----
+
+/** 'on' when it was asked for, 'off' once it's skipped or a bet is added, and unset for someone new. */
+const isGuided = () => !store.bets.length && store.settings.guide !== 'off'
+  // Bets added in the browser don't follow someone to the home screen on an iPhone, so those steps come first.
+  && (store.settings.guide === 'on' || !(isApple && installCard()));
+
+function setGuiding(on) {
+  if (change(() => store.set('guide', on ? 'on' : 'off'))) draw();
+}
+
+function drawGuide() {
+  if (store.bets.length && store.settings.guide !== 'off') store.set('guide', 'off');
+  const key = !page && isGuided() && { overview: 'tab:bets', bets: 'Start from a photo' }[ui.tab];
+  if (!key) return pointAt(null);
+  const skip = button(FIRST_SLIP.skip, () => setGuiding(false), { kind: 'text' });
+  const target = app.querySelector(`[data-key="${key}"]`);
+  if (ui.tab === 'overview') return pointAt(target, FIRST_SLIP.openBets, skip);
+  return pointAt(target, FIRST_SLIP.pickPhoto, button(FIRST_SLIP.type, () => openForm(newDraft(today)), { kind: 'text' }), skip);
+}
+
 // ---- Drawing the page ----
 
-const TABS = { overview: ['Overview', 'chart', overview], bets: ['Bets', 'list', betsTab], report: ['Report', 'report', reportTab] };
+const TABS = { overview: ['Overview', 'chart', overview], bets: ['Bets', 'list', betsTab], report: ['Report', 'report', reportTab], guide: ['Guide', 'guide', guide] };
 
-const TITLES = { settings: 'Settings', about: ABOUT.link, guide: ODDS_GUIDE.link };
+const TITLES = { settings: 'Settings', about: ABOUT.link };
 
 function showTab(tab) {
   Object.assign(ui, { tab, selected: null, ahead: null, outcome: null });
@@ -752,6 +783,11 @@ function showTab(tab) {
 const iconButton = (name, label, onclick) => h('button', { type: 'button', class: 'icon', 'aria-label': label, 'data-key': label, onclick }, icon(name));
 
 function draw() {
+  drawPage();
+  drawGuide();
+}
+
+function drawPage() {
   today = todayHere();
   if (page) {
     const { draft, note } = page;
@@ -765,17 +801,21 @@ function draw() {
         draft?.id ? iconButton('delete', 'Delete bet', remove) : ''), main);
     if (page === 'settings') main.append(...settings());
     else if (page === 'about') main.append(...about());
-    else if (page === 'guide') main.append(...guide());
     else if (part) add(main, part.body);
     else if (page.reading) main.append(panel(h('div', { role: 'status' }, heading('Reading the slip…')), h('progress', { 'aria-label': 'Reading the slip' }), small('The first time takes longer, because it downloads the slip reader (about 5 MB). Your photo stays on this device.')));
-    else drawForm(main, { draft, note, bets: store.bets, today, onSave: (bet) => { if (change(() => store.save(bet), 'Bet saved')) close(); } });
+    else {
+      // The form replaces everything in its own box.
+      const form = h('div', { class: 'stack' });
+      add(main, [isGuided() && stepNote(FIRST_SLIP.save), form]);
+      drawForm(form, { draft, note, format: format(), bets: store.bets, today, onSave: (bet) => { if (change(() => store.save(bet), 'Bet saved')) close(); } });
+    }
     return;
   }
   const [title, , body] = TABS[ui.tab];
   const focused = document.activeElement?.dataset?.key;
   const scrolls = [...app.querySelectorAll('[data-scroll]')].map((e) => [e.dataset.scroll, e.scrollLeft]);
   app.replaceChildren(
-    h('div', { class: 'bar' }, h('h1', {}, title), iconButton('more', 'Settings, backup and more', () => open('settings'))),
+    h('div', { class: 'bar' }, h('h1', {}, ui.tab === 'guide' ? ODDS_GUIDE.title : title), iconButton('more', 'Settings, backup and more', () => open('settings'))),
     h('main', { class: 'stack' }, body()),
     h('nav', {}, Object.entries(TABS).map(([tab, [label, name]]) =>
       h('button', { type: 'button', 'data-key': `tab:${tab}`, 'aria-current': tab === ui.tab ? 'page' : null, onclick: () => showTab(tab) }, h('span', {}, icon(name)), label))));
@@ -786,8 +826,8 @@ function draw() {
   if (focused) app.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
-/** Leaves a form alone, because redrawing it would lose the person's place. */
-const refresh = () => { if (!page) draw(); };
+/** Leaves a form and the guide alone, because redrawing them would lose the person's place. */
+const refresh = () => { if (!page && ui.tab !== 'guide') draw(); };
 
 async function fetchPicks() {
   try {

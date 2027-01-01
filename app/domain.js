@@ -60,6 +60,9 @@ export function parseOdds(text) {
     const [num, den] = [Number(fraction[1]), Number(fraction[2])];
     return num > 0 && den > 0 ? { num, den } : null;
   }
+  // The long way bookmakers write a treble's price, as in 3.51/1.
+  const toOne = /^(\d{1,5})(\.\d{1,3})\s*\/\s*1$/.exec(typed);
+  if (toOne) return parseOdds(`${Number(toOne[1]) + 1}${toOne[2]}`);
   const decimal = /^(\d{1,6})(?:\.(\d*))?$/.exec(typed) ?? /^()\.(\d+)$/.exec(typed);
   if (!decimal) return null;
   const places = (decimal[2] ?? '').replace(/0+$/, '');
@@ -94,6 +97,51 @@ export const oddsText = (odds) => (odds.den === 1000 && odds.num % 10 !== 0 ? ((
 export function exactOdds(odds) {
   const back = parseOdds(oddsText(odds));
   return back && back.num * odds.den === odds.num * back.den ? oddsText(odds) : `${odds.num}/${odds.den}`;
+}
+
+/** How prices are shown. They can be typed either way whichever is chosen. */
+export const ODDS_FORMATS = { DECIMAL: 'Decimal (4.00)', FRACTION: 'Fractions (3/1)' };
+
+/** The fractions bookmakers use, lowest first. */
+const USUAL_PRICES = [
+  ...('1/100 1/50 1/33 1/25 1/20 1/16 1/14 1/12 1/11 1/10 1/9 1/8 1/7 1/6 1/5 2/9 1/4 2/7 3/10 1/3 7/20 4/11 2/5 4/9 9/20 1/2 8/15 11/20 4/7 3/5 8/13 13/20 4/6 7/10 8/11 3/4 4/5 '
+    + '5/6 17/20 9/10 10/11 19/20 20/21 1/1 21/20 11/10 6/5 5/4 13/10 11/8 7/5 6/4 8/5 13/8 17/10 7/4 9/5 15/8 2/1 21/10 11/5 9/4 12/5 5/2 13/5 11/4 14/5 3/1 '
+    + '16/5 10/3 7/2 18/5 4/1 21/5 9/2 5/1 11/2 6/1 13/2 7/1 15/2 8/1 17/2 9/1').split(' ').map((text) => text.split('/').map(Number)).map(([num, den]) => ({ num, den })),
+  ...Array.from({ length: 991 }, (_, i) => ({ num: i + 10, den: 1 })),
+];
+const fraction = ({ num, den }) => (num === den ? 'Evens' : `${num}/${den}`);
+/** Whether `price` is what `odds` looks like once it's rounded to the places `price` has. */
+const rounds = (odds, price) => 2 * Math.abs(odds.num * price.den - price.num * odds.den) <= odds.den;
+
+/** A decimal price becomes the fraction a bookmaker would use for it, or 3.51/1 when there isn't one. */
+export function fractionText(odds) {
+  const { num, den } = odds;
+  // Typed or printed as a fraction to begin with.
+  if (num === den || (den !== 100 && den !== 1000)) return fraction(odds);
+  const gap = (o) => Math.abs(decimalOf(o) - decimalOf(odds));
+  const usual = USUAL_PRICES.filter((o) => rounds(o, odds)).sort((a, b) => gap(a) - gap(b))[0];
+  if (usual) return fraction(usual);
+  if (num > den) return `${num / den}/1`;
+  for (let bottom = 2; bottom <= den; bottom++) {
+    const top = Math.floor((2 * num * bottom + den) / (2 * den));
+    if (top > 0 && rounds({ num: top, den: bottom }, odds)) return `${top}/${bottom}`;
+  }
+  return fraction(odds);
+}
+
+export const showOdds = (odds, format) => (format === 'FRACTION' ? fractionText(odds) : oddsText(odds));
+
+/** combinedOdds in the chosen format. */
+export function showCombined(odds, format) {
+  const price = format === 'FRACTION' && (odds.length === 1 ? odds[0] : parseOdds(combinedOdds(odds)));
+  return price ? fractionText(price) : combinedOdds(odds);
+}
+
+/** exactOdds, but in the chosen format where that doesn't shift the price. */
+export function exactIn(odds, format) {
+  const text = showOdds(odds, format);
+  const back = parseOdds(text);
+  return back && back.num * odds.den === odds.num * back.den ? text : exactOdds(odds);
 }
 
 export const plainMoney = (pence) => `${pence < 0 ? '-' : ''}${Math.floor(Math.abs(pence) / 100)}.${String(Math.abs(pence) % 100).padStart(2, '0')}`;
@@ -137,6 +185,7 @@ function liveOdds(bet) {
 
 export const potentialReturn = (bet) => returnPence(bet.stakePence, liveOdds(bet));
 export const betOddsText = (bet) => (bet.boostedOdds ? oddsText(bet.boostedOdds) : combinedOdds(bet.legs.map((l) => l.odds).filter(Boolean)));
+export const showBetOdds = (bet, format) => (bet.boostedOdds ? showOdds(bet.boostedOdds, format) : showCombined(bet.legs.map((l) => l.odds).filter(Boolean), format));
 /** The price taken, including the stake, before any leg was voided. */
 export const betDecimal = (bet) =>
   bet.boostedOdds ? decimalOf(bet.boostedOdds) : bet.legs.reduce((total, l) => total * (l.odds ? decimalOf(l.odds) : 1), 1);
@@ -153,8 +202,8 @@ export function returned(bet) {
 /** Zero while pending, so open bets never count as losses. */
 export const profit = (bet) => (isSettled(bet) ? returned(bet) - bet.stakePence : 0);
 
-export function moneyLine(bet) {
-  const stake = `${formatMoney(bet.stakePence)} at ${betOddsText(bet)}`;
+export function moneyLine(bet, format) {
+  const stake = `${formatMoney(bet.stakePence)} at ${showBetOdds(bet, format)}`;
   return isSettled(bet) ? `${stake}, returned ${formatMoney(returned(bet))}` : `${stake}, returns ${formatMoney(potentialReturn(bet))} if it wins`;
 }
 
@@ -407,6 +456,7 @@ export function aheadLines(total, p) {
 export const PRESETS = {
   ALL: 'All time', LAST_7: 'Last 7 days', LAST_30: 'Last 30 days', LAST_90: 'Last 90 days', THIS_MONTH: 'This month', CUSTOM: 'Custom dates',
 };
+export const FRACTION_BANDS = { UNDER_4: 'Under 3/1', TARGET: '3/1 to 4/1', OVER_5: 'Over 4/1' };
 export const ODDS_BANDS = { UNDER_4: 'Under 4.00', TARGET: '4.00 to 5.00', OVER_5: 'Over 5.00' };
 
 /** An empty list means "any". */
@@ -464,6 +514,11 @@ export function readPicks(file) {
 export const nextPick = (picks, today) => picks.filter((p) => isDate(p.date) && p.date >= today).sort((a, b) => (a.date < b.date ? -1 : 1))[0] ?? null;
 /** Changes when the date or any selection does, so a changed pick counts as a new one. */
 export const pickKey = (pick) => pick.date + pick.legs.map((l) => `|${l.selection}`).join('');
+
+/** Shown under every pick, because its prices are typical ones and not any bookmaker's. */
+export const ROUGH_ODDS = "These are rough market odds, not your bookmaker's exact prices. Yours will be a bit different, so check them before you bet.";
+/** What a new bet filled in from a pick says at the top. */
+export const PICK_FILLED_IN = 'Filled in from the pick, with rough odds. Change them to the exact odds your bookmaker gave you.';
 
 export function pickOdds(pick) {
   const odds = pick.legs.map((l) => parseOdds(l.odds));
@@ -707,6 +762,16 @@ function beyondTheOdds(rated) {
 
 // ---- The "Why use this app?" page. domain/About.kt has the same words. ----
 
+/** Leads a new person to their first bet. The same words as domain/FirstSlip.kt. */
+export const FIRST_SLIP = {
+  openBets: { count: 'Step 1 of 3', title: 'Add your first bet', detail: 'A screenshot of your slip does the typing for you. Tap Bets to start.' },
+  pickPhoto: { count: 'Step 2 of 3', title: 'Pick a photo of your slip', detail: 'Tap here and choose a screenshot of a Sky Bet, bet365 or Dabble bet.' },
+  save: { count: 'Step 3 of 3', title: 'Check it, then save', detail: 'Make sure it matches your slip, then tap Save bet at the bottom.' },
+  type: "I'll type it in",
+  skip: 'Skip',
+  show: 'Show me how to add a bet',
+};
+
 export const ABOUT = {
   link: 'Why use this app?',
   headline: 'Wins are easy to remember. Losses are easy to forget.',
@@ -732,37 +797,63 @@ export const ABOUT = {
 // ---- The "Odds and chance guide" page. domain/OddsGuide.kt has the same sums and words. ----
 
 export const ODDS_GUIDE = {
-  link: 'Odds and chance guide',
+  title: 'Odds and chance guide',
   intro: 'Find the chance of winning on the left. The “look for” odds are the lowest worth taking.',
   columns: ['Chance', 'Break even', 'Look for', 'Too good?'],
   zones: [
-    { title: 'Very safe', detail: 'Almost sure things, but the odds are rarely worth it.', from: 95, to: 90 },
-    { title: 'Usual range for one leg', detail: "Most legs in the app's picks are rated in this range.", from: 85, to: 60, usual: true },
-    { title: 'In between', detail: 'Close to a coin toss.', from: 55, to: 50 },
-    { title: 'Usual range for a treble', detail: 'The chance of all three legs winning together.', from: 45, to: 25, usual: true },
-    { title: 'Long shots', detail: 'Big payouts that rarely land.', from: 20, to: 5 },
+    { title: 'Very safe', from: 95, to: 90 },
+    { title: 'Usual range for one leg', from: 85, to: 60, usual: true },
+    { title: 'In between', from: 55, to: 50 },
+    { title: 'Usual range for a treble', from: 45, to: 25, usual: true },
+    { title: 'Long shots', from: 20, to: 5 },
   ],
   check: 'Check a bet',
   chance: 'Chance (%)',
   odds: 'Odds',
   checkHint: "Type in a chance and the odds you're offered.",
-  checkProblem: 'The chance should be between 1 and 99, and the odds should look like 1.62.',
+  checkProblem: 'The chance should be between 1 and 99, and the odds should look like 1.62 or 8/13.',
   verdicts: { LEAVE_IT: 'Leave it', TOO_TIGHT: 'Too tight', GOOD_PRICE: 'Good price', TOO_GOOD: 'Looks too good, so recheck' },
   recheckWhy: "Odds this high usually mean the chance is overrated, or there's news you've missed.",
-  meaning: 'What the columns mean',
-  meanings: [
-    ['Break even', "100 divided by the chance. Over many bets at these odds you'd end up level."],
-    ['Look for', 'Break even plus about 2.5%, as a small cushion.'],
-    ['Too good?', '10% or more above break even. Bookmakers rarely miss by that much, so check the team news and the chance again.'],
+  explanations: [
+    ['What do the columns mean?', [
+      "Break even is 100 divided by the chance. Over many bets at these odds you'd end up level.",
+      'Look for is break even plus about 2.5%, as a small cushion.',
+      'Too good is 10% or more above break even. Bookmakers rarely miss by that much, so check the team news and the chance again.',
+    ]],
+    ['What are the usual ranges?', [
+      "Most legs in the app's picks are rated between 60% and 85%. The chance of all three winning together is usually between 25% and 45%.",
+      'Safer bets than that rarely have odds worth taking, and long shots rarely land.',
+    ]],
+    ['How do three legs add up?', [
+      'Multiply the three odds together, and multiply the three chances too.',
+      "Three legs at 65% and 1.58 make a treble at 27% and 3.94. That's a good price, because it breaks even at about 3.64. It would still lose about 7 times in 10.",
+      '3/1 is 4.00 and 4/1 is 5.00, so those bets need to win 25% and 20% of the time to come out level.',
+    ]],
+    ['How far can I trust it?', [
+      'The guide is only as good as the chance you put in. If a 65% chance is really 60%, then 1.58 is a losing price.',
+    ]],
   ],
-  trebleTitle: 'How three legs add up',
-  treble: [
-    'Multiply the three odds together, and multiply the three chances too.',
-    "Three legs at 65% and 1.58 make a treble at 27% and 3.94. That's a good price, because it breaks even at about 3.64. It would still lose about 7 times in 10.",
-    '3/1 is 4.00 and 4/1 is 5.00, so those bets need to win 25% and 20% of the time to come out level.',
-  ],
-  caution: 'The guide is only as good as the chance you put in. If a 65% chance is really 60%, then 1.58 is a losing price.',
 };
+
+/** What changes when odds are shown as fractions. The questions are the same, so that these swap one for one with ODDS_GUIDE.explanations. */
+export const GUIDE_IN_FRACTIONS = [
+  [
+    'Break even is the chance of losing over the chance of winning. A 60% chance loses 40% of the time, so it breaks even at 40/60, which bookmakers write as 4/6.',
+    'Look for adds about 2.5% as a small cushion, then goes up to the next fraction bookmakers use.',
+    'Too good is 10% or more above break even. Bookmakers rarely miss by that much, so check the team news and the chance again.',
+  ],
+  null,
+  [
+    'Multiply the three chances together. For the odds, turn each fraction into a decimal by dividing it and adding 1, multiply those, then take 1 off.',
+    "Three legs at 57% and 4/5 make a treble at 19% and 4.83/1. That's a good price, because it breaks even at about 4.4/1. It would still lose about 8 times in 10.",
+    'Bets at 3/1 and 4/1 need to win 25% and 20% of the time to come out level.',
+  ],
+  [
+    'The guide is only as good as the chance you put in. If a 57% chance is really 52%, then 4/5 is a losing price.',
+  ],
+];
+export const guideExplanations = (format) =>
+  (format === 'FRACTION' ? ODDS_GUIDE.explanations.map(([question, lines], i) => [question, GUIDE_IN_FRACTIONS[i] ?? lines]) : ODDS_GUIDE.explanations);
 
 /** Decimal odds in hundredths, so 158 is 1.58. */
 export function guidePrices(chance) {
@@ -770,6 +861,14 @@ export function guidePrices(chance) {
   return { breakEven: hundredths(100), lookFor: hundredths(102.5), tooGood: hundredths(110) };
 }
 export const guideText = (hundredths) => (hundredths / 100).toFixed(2);
+
+/** The prices as they're shown. As fractions, the two to reach go up to one bookmakers use, so that taking it always counts. */
+export function guideTexts({ breakEven, lookFor, tooGood }, format) {
+  if (format !== 'FRACTION') return [breakEven, lookFor, tooGood].map(guideText);
+  const odds = (hundredths) => ({ num: hundredths - 100, den: 100 });
+  const next = (hundredths) => fractionText(USUAL_PRICES.find((o) => decimalOf(o) >= hundredths / 100 - 1e-9) ?? odds(hundredths));
+  return [fractionText(odds(breakEven)), next(lookFor), next(tooGood)];
+}
 
 export function guideVerdict(chance, odds) {
   const { lookFor, tooGood } = guidePrices(chance);
