@@ -391,7 +391,7 @@ function overview() {
     waiting.length > 1 && button(`${plural(waiting.length - 1, 'bet')} more waiting`, () => showTab('bets')),
     pickCard(), limitCard(),
   ];
-  if (!bets.some(isSettled)) return [installCard(), goalCard(), top, panel(empty('Nothing to chart yet', 'Your numbers start once a bet has a result.'), !bets.length && button(FIRST_SLIP.show, () => setGuiding(true))), aboutLink()];
+  if (!bets.some(isSettled)) return [installCard(), goalInvite(), goalCard(), top, panel(empty('Nothing to chart yet', 'Your numbers start once a bet has a result.'), !bets.length && button(FIRST_SLIP.show, () => setGuiding(true))), aboutLink()];
   const shown = applyFilter(ui.filter, bets, today);
   const s = summarise(shown);
   const breakEven = breakEvenRate(shown);
@@ -401,6 +401,8 @@ function overview() {
     type: 'button', class: `panel tile${ui.figure === i ? ' open' : ''}`, 'data-key': `figure:${i}`, 'aria-expanded': String(ui.figure === i), onclick: () => set({ figure: ui.figure === i ? null : i }),
   }, h('span', { class: 'small' }, label), h('span', { class: 'big' }, value), h('span', { class: 'small' }, detail));
   return [
+    // First, so people know it's there to set up.
+    goalInvite(),
     h('header', { class: 'headline' }, chips('Headline', { PROFIT: 'Total profit', WINNINGS: 'Total winnings' }, (v) => (v === 'WINNINGS') === winnings, (v) => { if (change(() => store.set('headline', v))) draw(); }, { oneRow: true }),
       h('div', { class: 'hero' }, winnings ? formatMoney(s.returnedPence) : formatMoney(s.profitPence, true)),
       h('p', { class: 'muted lines' }, winnings ? winningsLines(shown).join('\n') : `${formatMoney(s.stakedPence)} staked on ${plural(s.settled, 'bet')}`)),
@@ -410,7 +412,7 @@ function overview() {
     chips('Chart', CHARTS, (v) => v === ui.chart, (chart) => set({ chart }), { oneRow: true }),
     panel(spread(heading(CHARTS[ui.chart]), button(ui.asTable ? 'Show chart' : 'Show table', () => set({ asTable: !ui.asTable }), { kind: 'text', key: 'table' })), chartBody(shown, breakEven)),
     // Always from every bet: a filtered slice says nothing about the month ahead.
-    projectionCard(), goalInvite(),
+    projectionCard(),
   ];
 }
 
