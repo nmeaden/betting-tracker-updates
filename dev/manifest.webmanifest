@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Bet Tracker DEV",
+  "short_name": "Tracker DEV",
+  "description": "Keep track of your bets, with charts and a report in plain words.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0E3B2B",
+  "theme_color": "#0E3B2B",
+  "icons": [
+    { "src": "icons/slip-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/slip-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/slip-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
