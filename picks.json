@@ -251,6 +251,42 @@
           "why": "Harden has scored 15 or more in 9 of his last 10 games. The risk is Cleveland winning easily and resting him late on."
         }
       ]
+    },
+    {
+      "date": "2027-01-01",
+      "note": "Place by 2:45 PM. Pays about 3.0. The Castle price is an estimate.",
+      "legs": [
+        {
+          "sport": "Football",
+          "event": "Swansea City v Charlton Athletic",
+          "market": "Most corners",
+          "selection": "Swansea most corners",
+          "odds": "1.34",
+          "start": "3 PM",
+          "chance": 76,
+          "why": "Charlton have not won the corner count in any of their 12 away league games. Swansea have won it in 9 of 12 at home. The risk is a level count, which loses."
+        },
+        {
+          "sport": "Football",
+          "event": "Southampton v Cardiff City",
+          "market": "Most corners",
+          "selection": "Southampton most corners",
+          "odds": "1.70",
+          "start": "3 PM",
+          "chance": 66,
+          "why": "Southampton have won the corner count in six of their last seven home games and levelled the other. Cardiff are missing several defenders. The risk is that Southampton are in poor form."
+        },
+        {
+          "sport": "Basketball",
+          "event": "San Antonio Spurs at Washington Wizards",
+          "market": "Player assists",
+          "selection": "Stephon Castle 6+ assists",
+          "odds": "1.33",
+          "start": "10 PM",
+          "chance": 79,
+          "why": "Castle has had six or more assists in 13 of 14 games without De'Aaron Fox, and Washington give up the most assists in the league. The risk is an easy Spurs win cutting his minutes."
+        }
+      ]
     }
   ]
 }
