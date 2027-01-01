@@ -1,5 +1,5 @@
-// Turns the lines of text found in a slip photo into a bet. The rules match SlipReader.kt, OnePriceReader.kt and
-// Bet365Reader.kt in the Android app, so change them together. A line is {text, left, top, right, bottom}, in pixels.
+// Turns the lines of text found in a slip photo into a bet. The rules match SlipReader.kt, OnePriceReader.kt, DabbleReader.kt
+// and Bet365Reader.kt in the Android app, so change them together. A line is {text, left, top, right, bottom}, in pixels.
 import { RESULTS, decimalOf, isDate, parseMoney, parseOdds } from './domain.js';
 
 export const middle = (line) => Math.trunc((line.top + line.bottom) / 2);
@@ -37,10 +37,11 @@ const SCORE_OR_CLOCK = whole(/(FT|HT|AET|Pens|Q\d|OT|\d{1,3}['’)]|\d{1,3}|\d{1
 const FOLD = whole(/(\d{1,2})[ -]?folds?\b.*/i);
 const FOOTER = whole(/(Bet ID|Placed|Settled|Cash ?Out|Potential Returns|\d{1,2}[ -]?Folds?|Treble|Double(?!\s+Chance))\b.*/i);
 
-/** Reads a Sky Bet or bet365 slip. Null when it doesn't look like either. Anything unclear is left out for the person to fill in. */
+/** Reads a Sky Bet, bet365 or Dabble slip. Null when it doesn't look like any of them. Anything unclear is left out for the person to fill in. */
 export function readSlip(lines) {
-  const sorted = joinTeams(lines.map((l) => ({ ...l, text: l.text.replace(MISREAD_AT, '@').trim() })).filter((l) => l.text).sort(byTop));
-  return readBet365Slip(sorted) ?? readBetslip(sorted) ?? readSkyBetSlip(sorted) ?? readOnePriceSlip(sorted);
+  const clean = lines.map((l) => ({ ...l, text: l.text.replace(MISREAD_AT, '@').trim() })).filter((l) => l.text).sort(byTop);
+  const sorted = joinTeams(clean);
+  return readDabbleSlip(clean) ?? readBet365Slip(sorted) ?? readBetslip(sorted) ?? readSkyBetSlip(sorted) ?? readOnePriceSlip(sorted);
 }
 
 /** A match being played is on two lines: "New Orleans Pelicans" and then "@ Brooklyn Nets". */
@@ -364,6 +365,98 @@ function foldSize(text) {
   return named || (FOLD.test(text) ? Number(FOLD.exec(text)[1]) : null);
 }
 
+// ---- Dabble ----
+
+/** Only on Dabble's screens: its betslip, and what it shows after a boost. */
+const DABBLE = whole(/Potential Payout|Clear Bets|Rocket|Your Odds|The max odds available.*/i);
+const YOUR_ODDS = whole(/Your Odds/i);
+const DABBLE_HEADER = /^(single|double|treble|\d{1,2}[ -]?folds?)\b/i;
+/** "@ 1.89", even with its dot missed or the boost's rocket read as a "4" after it. */
+const DABBLE_PRICE = whole(/[^\p{L}\d£]{0,2}\s*(\d{1,3})[.,:]?\s?(\d{2})(?!\d)(?:\D.*)?/u);
+/** "Trae Young @ 1.31" read as one line. */
+const PRICE_ON_ROW = /^(.*\p{L}{2}.*?)\s*@\s*(\d{1,3}[.,]\d{2})(?!\d).*$/u;
+const KICK_OFF = whole(/(today|tomorrow|mon|tue|wed|thu|fri|sat|sun)\b.{0,12}\d{1,2}[:.]\d{2}.*/i);
+
+export const isDabble = (lines) => lines.some((l) => DABBLE.test(l.text));
+
+/**
+ * Each leg is its selection with the price level with it, then "Market - Match" underneath, over as many lines as it needs.
+ * After a boost that says "Market - Competition - Match", and the old prices are crossed out below the new ones. Legs are
+ * told apart by the gaps between them. Singles can be showing above the multiple.
+ */
+function readDabbleSlip(sorted) {
+  if (!isDabble(sorted)) return null;
+  const yourOdds = sorted.find((l) => YOUR_ODDS.test(l.text));
+  const header = sorted.find((l) => DABBLE_HEADER.test(l.text));
+  const start = header ? header.top : yourOdds?.bottom ?? 0;
+  const prices = [];
+  const words = [];
+  for (const line of sorted.filter((l) => l.top >= start)) {
+    const [, text, odds] = PRICE_ON_ROW.exec(line.text) ?? [];
+    const [, pounds, pence] = DABBLE_PRICE.exec(line.text) ?? [];
+    if (odds) prices.push({ ...line, odds: price(odds) });
+    else if (pounds) prices.push({ ...line, odds: price(`${pounds}.${pence}`) });
+    if (line !== header && !pounds && hasLetter(line.text) && !KICK_OFF.test(line.text)) words.push(text ? { ...line, text } : line);
+  }
+  const groups = legsByGap(words);
+  const legs = groups.flatMap((rows) => {
+    const [selection, ...below] = rows;
+    const detail = below.map((l) => l.text).join(' ');
+    const beside = prices.filter((l) => l.odds && Math.abs(middle(l) - middle(selection)) < Math.abs(middle(l) - middle(below[0]))
+      && Math.abs(middle(l) - middle(selection)) < height(selection) * 1.5).sort(byTop)[0];
+    if (!FIXTURE.test(detail) && !beside) return [];
+    const parts = detail.replace(/^[-–—]\s*/, '').split(DASH);
+    const [match] = parts.splice(-1);
+    const isBare = !parts.length && !FIXTURE.test(match);
+    const market = marketFrom((yourOdds && parts.length > 1 ? parts.slice(0, -1) : isBare ? [match] : parts).join(' - '), selection.text);
+    const event = isBare ? '' : withVersus(match);
+    return [{ selection: selection.text, market, event, odds: beside?.odds ?? null, result: 'PENDING', sport: guessSport(event, market, `${detail} ${selection.text}`) }];
+  });
+  if (!legs.length) return null;
+
+  const under = yourOdds && prices.concat(sorted.flatMap((l) => {
+    const [, pounds, pence] = DABBLE_PRICE.exec(l.text) ?? [];
+    return pounds ? [{ ...l, odds: price(`${pounds}.${pence}`) }] : [];
+  })).find((l) => l.top >= middle(yourOdds) && l.top < yourOdds.bottom + height(yourOdds) * 3 && l.left < yourOdds.right && l.right > yourOdds.left);
+  const beside = header && prices.find((l) => l.odds && l.top < (groups[0]?.[0].top ?? Infinity) - height(header) / 2);
+  return {
+    legs, expectedLegs: Math.max(legs.length, header ? foldSize(DABBLE_HEADER.exec(header.text)[0]) ?? 0 : 0), totalOdds: under?.odds ?? beside?.odds ?? null,
+    stakePence: amountFor(sorted, 'Total Stake') || null, placed: null, cashOutPence: null, bookmaker: 'Dabble',
+  };
+}
+
+/** The lines of each leg. Inside a leg they are close together, and the gap to the next leg is more than twice as big. */
+function legsByGap(words) {
+  // Every leg's text starts at the same place, and the team shirts to its left can be read as letters.
+  const lefts = words.filter((l) => letters(l.text) >= 3).map((l) => l.left);
+  const near = (left, l) => Math.abs(l.left - left) < height(l);
+  const column = lefts.reduce((best, left) => {
+    const count = words.filter((l) => near(left, l)).length;
+    return !best || count > best.count ? { left, count } : best;
+  }, null)?.left;
+  if (column === undefined) return [];
+  const rows = words.filter((l) => l.left < column + height(l) * 2 && l.right > column + height(l)).map((l) => (near(column, l) || l.left > column ? l
+    : { ...l, text: l.text.replace(/^(?:\S{1,4}\s+)+?(?=\p{Lu}\p{L}{2})/u, '') }));
+  const gaps = rows.slice(1).map((l, i) => middle(l) - middle(rows[i])).filter((gap) => gap > 0);
+  const closest = Math.min(...gaps);
+  const groups = [];
+  rows.forEach((l, i) => (i > 0 && middle(l) - middle(rows[i - 1]) < closest * 2 ? groups.at(-1).push(l) : groups.push([l])));
+  return groups.filter((g) => g.length > 1);
+}
+
+/**
+ * Several screenshots of one Dabble bet, such as its betslip and then its boost. Each shows the whole bet, so there's nothing
+ * to join: the boost has the price, and the betslip has the stake. Null when they aren't that.
+ */
+export function readDabbleScreens(screens) {
+  const slips = screens.length > 1 ? screens.map(readSlip) : [];
+  const namesIn = (slip) => slip.legs.map((l) => l.selection.toLowerCase()).sort().join('|');
+  if (!slips.length || slips.some((s) => s?.bookmaker !== 'Dabble' || namesIn(s) !== namesIn(slips[0]))) return null;
+  // A boost only ever raises the price.
+  const at = slips.reduce((best, s, i) => (s.totalOdds && (!slips[best].totalOdds || decimalOf(s.totalOdds) > decimalOf(slips[best].totalOdds)) ? i : best), 0);
+  return { at, slip: { ...slips[at], stakePence: firstOf(slips, (s) => s.stakePence) } };
+}
+
 // ---- bet365 ----
 
 /** The heading of a bet365 bet: "£5.00 Trebles" or "£25.00 Bet Builder +". Text readers often lose the pound sign. */
@@ -503,7 +596,8 @@ export function tidyLines(lines) {
     const isIcon = (w) => !/[\p{L}\p{N}@£]/u.test(w.text) || (w.confidence < 70 && w.text.length <= 2 && !/\d/.test(w.text));
     const kept = [...words];
     while (kept.length && isIcon(kept[0])) kept.shift();
-    while (kept.length && isIcon(kept.at(-1))) kept.pop();
+    // A dash at the end of a line is between a market and the match that carries on underneath.
+    while (kept.length && isIcon(kept.at(-1)) && !(kept.length > 1 && kept.at(-1).text === '-' && kept.at(-1).confidence >= 70)) kept.pop();
     const confidence = kept.reduce((total, w) => total + w.confidence, 0) / kept.length;
     if (!kept.length || confidence < 45) return [];
     const text = kept.map((w) => w.text).join(' ')
@@ -518,6 +612,12 @@ export function tidyLines(lines) {
 
 /** Adds what only the second look found, such as white text on a coloured heading. It sees more that isn't there, too. */
 export const addMissed = (first, second) => [...first, ...second.filter((l) => l.confidence >= 70 && !first.some((f) => overlap(f, l) > 0.3 * Math.min(area(f), area(l))))];
+
+/** Dabble's boosted prices are purple on grey, so a look at only the brightest text sees them best. They replace what was there. */
+export const withBright = (lines, bright) => {
+  const prices = bright.filter((l) => DABBLE_PRICE.test(l.text));
+  return [...lines.filter((l) => !prices.some((p) => overlap(p, l) > 0.3 * Math.min(area(p), area(l)))), ...prices];
+};
 
 /** Leg prices on a placed Sky Bet slip, which have a "Won" or "Lost" badge right underneath. */
 export const pricesWithBadges = (lines) => lines.filter((l) => /^@\s?\d+\.\d\d$/.test(l.text));

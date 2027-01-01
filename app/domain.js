@@ -715,7 +715,7 @@ export const ABOUT = {
     ['The real cost', "How much you've staked in total, and whether you're up or down."],
     ['Stay on top of it', "Small bets add up when it's a habit. Set a monthly limit and see how much of it is left."],
     ["What's working", 'Your results by sport and market, and how often you need to win to break even.'],
-    ['Hardly any typing', 'Add a photo of a Sky Bet or bet365 slip and it fills in the bet for you to check.'],
+    ['Hardly any typing', 'Add a photo of a Sky Bet, bet365 or Dabble slip and it fills in the bet for you to check.'],
   ],
   goodToKnow: [
     "For over 18s. This is a record of your betting, not a way to bet, and it isn't connected to any bookmaker.",

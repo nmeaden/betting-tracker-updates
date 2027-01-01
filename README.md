@@ -24,7 +24,7 @@ Add it to your home screen before you type in any bets. Bets added in Safari don
 
 ### Full app
 
-<a href="https://github.com/nmeaden/betting-tracker-updates/raw/main/betting-tracker-0.8.17.apk"><img src="images/download.svg" alt="Download for Android" width="320"></a>
+<a href="https://github.com/nmeaden/betting-tracker-updates/raw/main/betting-tracker-0.8.18.apk"><img src="images/download.svg" alt="Download for Android" width="320"></a>
 
 1. On your phone or tablet, tap the button above. If your browser warns you about the file, choose to download it anyway.
 2. Open the file when it finishes. It's in your **Downloads** if you miss the notification.

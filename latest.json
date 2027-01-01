@@ -1,5 +1,5 @@
 {
-  "version": "0.8.17",
-  "file": "betting-tracker-0.8.17.apk",
-  "notes": "Odds and chance guide: see which odds are worth taking at each chance, and check any bet. It's in the three-dot menu."
+  "version": "0.8.18",
+  "file": "betting-tracker-0.8.18.apk",
+  "notes": "Reads Dabble slips, including boosted ones. Pick the betslip and the boost screen together to get your stake and the boosted price."
 }

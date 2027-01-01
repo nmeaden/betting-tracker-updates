@@ -1,7 +1,7 @@
 // Finds the text in a slip photo, on the phone itself, and hands it to slip.js. The reader is several megabytes, so it's only
 // fetched the first time someone uses it. sw.js keeps it after that.
 import { joinScreens } from './join.js';
-import { addMissed, doubts, pricesWithBadges, readSlip, tickColour, tidyLines } from './slip.js';
+import { addMissed, doubts, isDabble, pricesWithBadges, readDabbleScreens, readSlip, tickColour, tidyLines, withBright } from './slip.js';
 
 /** Widths the reader does well at, which are about those of a phone's screenshot. The rest are for when the first doesn't add up. */
 const WIDTHS = [1440, 1290, 1600];
@@ -51,8 +51,9 @@ export async function readPhotos(files) {
     for (const width of [first, ...WIDTHS.filter((w) => Math.abs(w - first) > 50)].slice(0, 3)) {
       const screens = [];
       for (const image of images) screens.push(await linesIn(worker, drawn(image, width)));
-      const { lines, left } = joinScreens(screens);
-      const slip = readSlip(lines);
+      const dabble = readDabbleScreens(screens);
+      const { lines, left } = dabble ? { left: 0 } : joinScreens(screens);
+      const slip = dabble?.slip ?? readSlip(lines);
       const doubt = doubts(slip) + left * 10;
       if (!best || doubt < best.doubt) best = { slip, left, doubt };
       // A picture that isn't a slip gets one more look, not two.
@@ -79,16 +80,28 @@ async function startReader() {
 
 async function linesIn(worker, canvas) {
   // One way of telling text from background finds nearly everything. The other finds white writing on coloured headings.
-  const looks = [];
-  for (const method of ['0', '2']) {
+  const look = async (picture, method) => {
     await worker.setParameters({ tessedit_pageseg_mode: '11', thresholding_method: method }); // 11 is text scattered about, not a page.
-    const { data } = await worker.recognize(canvas, {}, { blocks: true, text: false });
-    looks.push(tidyLines((data.blocks ?? []).flatMap((b) => b.paragraphs).flatMap((p) => p.lines).map((l) => l.words.map((w) => ({
+    const { data } = await worker.recognize(picture, {}, { blocks: true, text: false });
+    return tidyLines((data.blocks ?? []).flatMap((b) => b.paragraphs).flatMap((p) => p.lines).map((l) => l.words.map((w) => ({
       text: w.text, confidence: w.confidence, left: w.bbox.x0, top: w.bbox.y0, right: w.bbox.x1, bottom: w.bbox.y1,
-    })))));
-  }
-  const lines = addMissed(...looks);
+    }))));
+  };
+  const found = addMissed(await look(canvas, '0'), await look(canvas, '2'));
+  const lines = isDabble(found) ? withBright(found, await look(brightest(canvas), '0')) : found;
   return [...lines.map((l) => withTick(l, canvas)), ...pricesWithBadges(lines).flatMap((l) => badgeUnder(l, canvas))];
+}
+
+/** Only the brightest text, in black on white. It drops grey text, such as a price that has been crossed out. */
+function brightest(canvas) {
+  const copy = document.createElement('canvas');
+  [copy.width, copy.height] = [canvas.width, canvas.height];
+  const context = copy.getContext('2d');
+  const picture = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = picture;
+  for (let i = 0; i < data.length; i += 4) data.fill(Math.max(data[i], data[i + 1], data[i + 2]) > 200 ? 0 : 255, i, i + 3);
+  context.putImageData(picture, 0, 0);
+  return copy;
 }
 
 /** The badges are too small to read reliably, but their colours are plain: red for lost and green for won. */
