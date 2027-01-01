@@ -1,7 +1,7 @@
 import {
-  ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, formatDate, formatMoney,
+  ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
   instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
-  percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, statusOf,
+  percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, situation, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, winningsLines, writeReport,
 } from './domain.js';
 import { barChart, fanChart, legBars, lineChart, miniBars, miniFan, miniLine, outcomeChart, resultStrip } from './charts.js';
@@ -23,7 +23,7 @@ let today = todayHere();
 let installPrompt = null;
 /** What is on top of the tabs: null, 'settings', 'about', one part of the Report, a slip being read, or a bet being typed in. */
 let page = null;
-const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, openResults: new Set(), showReasons: false };
+const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, figure: null, openResults: new Set(), showReasons: false };
 
 // ---- Changing things ----
 
@@ -367,13 +367,17 @@ function overview() {
   const s = summarise(shown);
   const breakEven = breakEvenRate(shown);
   const winnings = store.settings.headline === 'WINNINGS';
-  const tile = (label, value, detail) => h('div', { class: 'panel tile' }, small(label), h('div', { class: 'big' }, value), small(detail));
+  const meanings = figureMeanings(s, breakEven);
+  const figure = (i, label, value, detail) => h('button', {
+    type: 'button', class: `panel tile${ui.figure === i ? ' open' : ''}`, 'data-key': `figure:${i}`, 'aria-expanded': String(ui.figure === i), onclick: () => set({ figure: ui.figure === i ? null : i }),
+  }, h('span', { class: 'small' }, label), h('span', { class: 'big' }, value), h('span', { class: 'small' }, detail));
   return [
     h('header', { class: 'headline' }, chips('Headline', { PROFIT: 'Total profit', WINNINGS: 'Total winnings' }, (v) => (v === 'WINNINGS') === winnings, (v) => { if (change(() => store.set('headline', v))) draw(); }, { oneRow: true }),
       h('div', { class: 'hero' }, winnings ? formatMoney(s.returnedPence) : formatMoney(s.profitPence, true)),
       h('p', { class: 'muted lines' }, winnings ? winningsLines(shown).join('\n') : `${formatMoney(s.stakedPence)} staked on ${plural(s.settled, 'bet')}`)),
     installCard(), top, filterBar(shown.length),
-    h('div', { class: 'tiles' }, tile('Strike rate', percent(s.strikeRate), `${s.won} of ${s.won + s.lost} won`), tile('Break even', percent(breakEven), 'at your odds'), tile('Return', percent(s.returnOnStake), 'on stake')),
+    h('div', { class: 'tiles' }, figure(0, 'Strike rate', percent(s.strikeRate), `${s.won} of ${s.won + s.lost} won`), figure(1, 'Break even', percent(breakEven), 'at your odds'), figure(2, 'Return', percent(s.returnOnStake), 'on stake'),
+      ui.figure != null && h('p', { class: 'panel meaning', role: 'status' }, meanings[ui.figure])),
     chips('Chart', CHARTS, (v) => v === ui.chart, (chart) => set({ chart }), { oneRow: true }),
     panel(spread(heading(CHARTS[ui.chart]), button(ui.asTable ? 'Show chart' : 'Show table', () => set({ asTable: !ui.asTable }), { kind: 'text', key: 'table' })), chartBody(shown, breakEven)),
     // Always from every bet: a filtered slice says nothing about the month ahead.
@@ -391,7 +395,7 @@ function betsTab() {
   return [
     row(button('Start from a photo', startFromPhoto, { kind: 'filled' }), button('Type in a bet', () => openForm(newDraft(today)))),
     waiting.length > 0 && [heading('Waiting for a result'), waiting.map((b) => settleCard(b, false))],
-    !bets.length && panel(empty('No bets yet', "Add your first treble once you've placed it.")),
+    !bets.length && panel(empty('No bets yet', "Add your first bet once you've placed it.")),
     bets.some(isSettled) && [heading('Settled'), filterBar(matching.length), settled.length ? settled.map(settledCard) : panel(empty('Nothing matches', 'Try clearing a filter.'))],
   ];
 }
@@ -536,7 +540,7 @@ function reportParts() {
   parts.push(totals.length ? {
     id: 'money', title: 'How am I doing?', answer: pounds(totals.at(-1).value), note: `${plural(summarise(shown).settled, 'settled bet')}`,
     picture: (w) => miniLine(w, totals.map((x) => x.value)),
-    lead: [sections.stand.text],
+    lead: [sections.stand.text, situation(shown)].filter(Boolean),
     body: () => [panel(heading('Your profit over time'), live('selected', (selected, pick) => [
       lineChart(chartWidth(), totals, axisPounds, selected, pick, `Running profit, now ${pounds(totals.at(-1).value)}`),
       selected == null ? small('Tap the chart to see any day.') : detail(pounds(totals[selected].value), `Total profit, ${formatDate(totals[selected].date, today)}`),
@@ -569,7 +573,7 @@ function reportParts() {
   const best = sections.sports?.best;
   const bySport = legStrikeRates(legs, (l) => l.sport);
   parts.push(sections.sports ? {
-    id: 'best', title: 'What am I best at?', answer: best ?? 'Too soon to say', note: best ? 'Best compared with its odds' : 'Needs more legs in more sports',
+    id: 'best', title: 'What am I best at?', answer: best ?? 'Too soon to say', note: best ? 'Best compared with its odds' : 'Needs more bets in more sports',
     picture: (w) => miniBars(w, bySport.slice(0, 4).map((g) => g.rate)),
     lead: [sections.sports.text],
     body: () => [legsCard(sections.sports, legGroups(shown, (l) => l.sport)), legsCard(sections.markets, legGroups(shown, (l) => l.market))],

@@ -197,6 +197,22 @@ export function breakEvenRate(bets) {
   return decided.length ? sum(decided, (b) => b.stakePence) / sum(decided, (b) => b.stakePence * betDecimal(b)) : null;
 }
 
+/** What each of the Overview's three figures means, in the order of their tiles. */
+export function figureMeanings(s, needed) {
+  const { strikeRate: rate, profitPence: made } = s;
+  const decided = s.won + s.lost;
+  const standing = rate > needed ? "so you're ahead" : rate < needed ? "so you're behind" : "so you're level";
+  const each = formatMoney(Math.round((Math.abs(made) / s.stakedPence) * 100));
+  return [
+    `How often your bets win. ${decided ? `You've won ${s.won} of ${decided}.` : 'None have won or lost yet.'} Void and cashed out bets don't count.`,
+    `How often you need to win to come out level. ${decided ? `At your odds, that's about ${plural(Math.ceil(needed * decided - 1e-9), 'win')} from ${plural(decided, 'bet')}. You've had ${s.won}, ${standing}.`
+      : 'This starts once a bet has won or lost.'}`,
+    `Your profit or loss for the money you've staked. ${!s.stakedPence ? 'This starts once a bet has a result.'
+      : made === 0 ? `You staked ${formatMoney(s.stakedPence)} and you're exactly level.`
+        : `You staked ${formatMoney(s.stakedPence)} and you're ${formatMoney(Math.abs(made))} ${made > 0 ? 'up' : 'down'}. That's ${each} ${made > 0 ? 'made' : 'lost'} for every £1.`}`,
+  ];
+}
+
 const byDay = (bets) => [...groupBy(bets.filter(isSettled), (b) => b.date)].sort(([a], [b]) => (a < b ? -1 : 1));
 
 /** Running profit in pounds after each day that had a settled bet. */
@@ -366,7 +382,7 @@ export function losingRuns(bets, today) {
 /** What a losing run does and doesn't say. It never hints that a win is due, because one isn't. */
 export function runLines(r) {
   if (r.current < 2) return [`A losing run that long is normal at your odds. It would cost you about ${formatMoney(r.usualCostPence)}.`];
-  const reading = r.chance >= 0.5 ? `At your odds, about ${Math.round((1 - r.oddsRate) * 10)} in 10 bets lose, so runs like this happen.`
+  const reading = r.chance >= 0.5 ? `At your odds, about ${losesInTen(r.oddsRate)} in 10 bets lose, so runs like this happen.`
     : r.chance >= 0.1 ? 'It could still just be bad luck.'
       : 'Bad luck alone rarely does this. Look at which bets are losing.';
   const [now, before] = [r.stakeInRunPence, r.stakeBeforePence];
@@ -514,13 +530,46 @@ function form(decided) {
   return { id: 'form', title: `Your last ${FORM} bets`, text: `You won ${recentWon} ${outcome}.${compare}` };
 }
 
+/** One line on what stands out about these results, from the first situation that fits. Null when none does. */
+export function situation(bets) {
+  const decided = bets.filter(isDecided);
+  if (!decided.length) return bets.some(isSettled) ? 'No bet has won or lost yet, so this is all cash outs and refunds.' : null;
+  const n = decided.length;
+  const wins = decided.filter(isWon);
+  const made = sum(decided, profit);
+  if (n < 2) return null;
+  if (wins.length === n) return 'Every bet has won so far. Nobody keeps that up, so keep your stakes steady.';
+  if (!wins.length) {
+    const rate = oddsRate(decided);
+    return (1 - rate) ** n >= 0.1 ? `No wins yet. At your odds, about ${losesInTen(rate)} in 10 bets lose, so a slow start is common.`
+      : 'No wins yet. Bad luck alone rarely does that at your odds, so look at which bets are losing.';
+  }
+  // What the same bets would have made with one stake on all of them.
+  const level = sum(decided, (b) => (isWon(b) ? betDecimal(b) - 1 : -1));
+  if (made < 0 && level > 0) return "You'd be up if every stake had been the same. Your bigger stakes went on bets that lost.";
+  if (made > 0 && level < 0) return "You'd be down if every stake had been the same. Your bigger stakes happened to land on winners.";
+  if (made > 0 && wins.length > 1) {
+    const best = Math.max(...wins.map(profit));
+    return best >= made ? `One win made the difference. Without your best, ${formatMoney(best, true)}, you wouldn't be up.`
+      : wins.length > 2 ? 'Your profit is spread over several wins, not one big one.' : null;
+  }
+  if (made >= 0 || n < PROJECTION_MINIMUM) return null;
+  const cut = 1 - average(decided.map((b) => FAIR_SHARE ** b.legs.length));
+  return -made / sum(decided, (b) => b.stakePence) <= cut ? "Being a little down is usual, because bookmakers keep a cut of every bet."
+    : "Your loss is bigger than the bookmaker's cut would explain. It could be bad luck, so see which sports lose most.";
+}
+
+/** Never "0 in 10" or "10 in 10", because nothing is certain. */
+const losesInTen = (rate) => Math.min(9, Math.max(1, Math.round((1 - rate) * 10)));
+
 function losses(decided) {
   // Only bets with every leg settled can say how many legs let them down.
-  const lost = decided.filter((b) => statusOf(b) === 'LOST' && b.legs.every((l) => l.result !== 'PENDING'));
+  // A single can only lose one way, so it has nothing to say here.
+  const lost = decided.filter((b) => statusOf(b) === 'LOST' && b.legs.length > 1 && b.legs.every((l) => l.result !== 'PENDING'));
   if (!lost.length) return null;
   const byOne = lost.filter((b) => b.legs.filter((l) => l.result === 'LOST').length === 1).length;
-  const reading = lost.length < 5 ? '' : byOne * 2 >= lost.length ? " That's normal for a treble." : ' Most had two or more losing legs.';
-  return { id: 'losses', title: 'How your bets lose', text: `${byOne} of ${plural(lost.length, 'losing bet')} had just one losing leg.${reading}` };
+  const reading = lost.length < 5 ? '' : byOne * 2 >= lost.length ? " That's the usual way for a bet with several legs to lose." : ' Most had two or more losing legs.';
+  return { id: 'losses', title: 'How your bets lose', text: `${byOne} of ${plural(lost.length, decided.some((b) => b.legs.length < 2) ? 'losing multiple' : 'losing bet')} had just one losing leg.${reading}` };
 }
 
 /** How legs did against what their odds expected, most legs first. Legs without a price of their own can't be compared. */
@@ -538,10 +587,11 @@ function legReport(title, decided, key) {
   const groups = all.filter((g) => g.total >= ENOUGH_LEGS).sort((a, b) => (b.won - b.expected) / b.total - (a.won - a.expected) / a.total);
   const id = title.toLowerCase();
   const what = id.slice(0, -1);
-  if (!groups.length) return { id, title, text: `No ${what} has ${ENOUGH_LEGS} settled legs yet.` };
-  if (groups.length === 1) return { id, title, text: `${groups[0].name} is the only ${what} with ${ENOUGH_LEGS} settled legs so far.` };
+  const legs = decided.every((b) => b.legs.length === 1) ? 'bets' : 'legs';
+  if (!groups.length) return { id, title, text: `No ${what} has ${ENOUGH_LEGS} settled ${legs} yet.` };
+  if (groups.length === 1) return { id, title, text: `${groups[0].name} is the only ${what} with ${ENOUGH_LEGS} settled ${legs} so far.` };
   const best = groups[0];
-  return { id, title, best: best.name, text: `${best.won} of ${best.total} legs won. At those odds, about ${Math.round(best.expected)} is normal.` };
+  return { id, title, best: best.name, text: `${best.won} of ${best.total} ${legs} won. At those odds, about ${Math.round(best.expected)} is normal.` };
 }
 
 function trust(decided) {
