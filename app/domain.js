@@ -389,7 +389,7 @@ export function project(bets, today) {
   const soFar = sum(bets.filter((x) => x.date.slice(0, 7) === today.slice(0, 7)), profit);
   return {
     basedOn: n, won, strikeRate: won / n, isEarly: n < PROJECTION_WINDOW, oddsRate: fair, perDay,
-    stakePence: Math.round(stake), daysLeft, estimate,
+    stakePence: Math.round(stake), exactStake: stake, payoutPence: payout, daysLeft, estimate,
     next30Days: estimate(30),
     thisMonth: { ...month, expectedPence: soFar + month.expectedPence, lowPence: soFar + month.lowPence, highPence: soFar + month.highPence },
   };
@@ -449,6 +449,186 @@ export function aheadLines(total, p) {
   const standing = total > 0 ? `${formatMoney(total)} up` : total < 0 ? `${formatMoney(-total)} down` : 'level';
   return [`You're ${standing} now. You've won ${p.won || 'none'} of your last ${p.basedOn} bets, and this carries on at that rate.`,
     p.isEarly && `${p.basedOn} bets is a small sample, so expect it to move around.`].filter(Boolean);
+}
+
+// ---- The long-term goal ----
+
+export const GOAL = {
+  title: 'My goal', set: 'Set a long-term goal', invite: 'Pick a profit to aim for and the rules you\'ll stick to, and see where that could lead.',
+  sticks: 'The forecast sticks to these.', noPromise: "Most people who bet lose over time, so a goal isn't a promise.",
+  never: 'This is if you stick to your plan. It moves with your results and is never a guarantee.',
+  paused: 'Paused. The forecast is hidden until you carry on.',
+  outside: "You can still save it. It counts in your total, but the forecast won't use it.",
+};
+/** How many legs each kind of bet has. Null is any number. */
+export const FOLDS = { 1: 'Singles', 2: 'Doubles', 3: 'Trebles', ANY: 'Any' };
+const GOAL_YEARS = 3;
+const GOAL_DAYS = GOAL_YEARS * 365;
+const YEAR = 365;
+/** More than anyone would place in a year, so that bets typed in all at once can't hold the page up. */
+const YEAR_BETS = 4000;
+
+/** A whole number of pounds goes without its pennies. */
+export const shortMoney = (pence) => formatMoney(pence).replace(/\.00$/, '');
+export const monthYear = (date) => `${monthName(date)} ${date.slice(0, 4)}`;
+
+/** How a bet falls outside the goal's rules, or an empty list. A goal is `{ pence, stakePence, folds, lowWinPence, highWinPence, since, isPaused }`, where the last three rules can be null. */
+export function ruleBreaks(goal, bet) {
+  const win = Math.round(bet.stakePence * (betDecimal(bet) - 1));
+  const { lowWinPence: low, highWinPence: high } = goal;
+  return [
+    bet.stakePence > goal.stakePence && `This stake is ${shortMoney(bet.stakePence)}. Your biggest is ${shortMoney(goal.stakePence)}.`,
+    goal.folds != null && bet.legs.length !== goal.folds && `This has ${plural(bet.legs.length, 'leg')}. Your rule is ${FOLDS[goal.folds].toLowerCase()}.`,
+    low != null && win < low && `This would win ${shortMoney(win)}. Your smallest win is ${shortMoney(low)}.`,
+    high != null && win > high && `This would win ${shortMoney(win)}. Your biggest win is ${shortMoney(high)}.`,
+  ].filter(Boolean);
+}
+
+/** How many bets in a row had lost before this one. Void, cashed out and open bets don't count either way. Bets on the same day go in the order they were added. */
+export function lossesBefore(bets, bet) {
+  const before = inOrder(bets.filter((b) => isDecided(b) && b.id !== bet.id && (b.date < bet.date || (b.date === bet.date && (bet.id == null || b.id < bet.id)))));
+  return before.length - 1 - before.findLastIndex(isWon);
+}
+
+/** The bets outside the rules since the goal was set, by id, each with how many losses came just before it. */
+export const outsideRules = (goal, bets) =>
+  new Map(!goal || goal.isPaused ? [] : bets.filter((b) => b.date >= goal.since && ruleBreaks(goal, b).length).map((b) => [b.id, lossesBefore(bets, b)]));
+
+/** Says only what happened. Why someone placed a bet is theirs to know. */
+export const lossesNote = (losses) => (losses > 1 ? `The ${losses} bets before it lost.` : losses ? 'The bet before it lost.' : '');
+export const outsideNote = (losses) => `Outside your rules. ${lossesNote(losses)}`.trim();
+
+/** How the bets in `shown` kept to the rules since the goal was set, oldest first. What came before each is judged from `all`. */
+export function rulesReport(goal, all, shown) {
+  const marks = outsideRules(goal, all);
+  const placed = inOrder(shown.filter((b) => b.date >= goal.since));
+  const isOutside = (b) => marks.has(b.id);
+  const isAfter = (b) => marks.get(b.id) > 0;
+  const [inside, outside, after] = [(b) => !isOutside(b), isOutside, isAfter].map((test) => summarise(placed.filter(test)));
+  const count = placed.filter(isOutside).length;
+  const afterCount = placed.filter(isAfter).length;
+  const lines = [count ? `${count} of your ${plural(placed.length, 'bet')} since you set your goal ${count === 1 ? 'was' : 'were'} outside your rules.${afterCount ? (count === 1 ? ' It came after a loss.' : ` ${afterCount} of those came after a loss.`) : ''}`
+    : 'Every bet since you set your goal was inside your rules.'];
+  if (outside.settled) {
+    const made = outside.profitPence;
+    lines.push(`${outside.settled === 1 ? 'The one outside is' : 'The ones outside are'} ${made ? `${made > 0 ? 'up' : 'down'} ${formatMoney(Math.abs(made))}` : 'level'}${outside.settled === 1 ? '' : ' in total'}.${outside.settled < 30 ? " That's too few results to say much." : ''}`);
+  }
+  return { kinds: placed.map((b) => (isAfter(b) ? 'after' : isOutside(b) ? 'outside' : 'inside')), count, afterCount, runCount: placed.filter((b) => marks.get(b.id) > 1).length, inside, outside, after, lines };
+}
+
+/** Profit for each £1 staked, so that bigger and smaller stakes can be compared. */
+export const perPound = (summary) => (summary.returnOnStake == null ? '–' : formatMoney(Math.round(summary.returnOnStake * 100), true));
+
+/** The first day `reaches` is true, looking up to GOAL_DAYS ahead, or null. */
+function firstDay(reaches) {
+  for (let day = 30; day <= GOAL_DAYS + 29; day += 30) {
+    if (!reaches(day)) continue;
+    let [before, after] = [day - 30, day];
+    while (after - before > 1) {
+      const middle = Math.floor((before + after) / 2);
+      if (reaches(middle)) after = middle; else before = middle;
+    }
+    return after;
+  }
+  return null;
+}
+
+/**
+ * Where the plan could lead. Every bet counts in the total, but only those inside the rules shape the forecast, at the stakes they had.
+ * So nothing here ever shows a bigger stake getting there sooner. `days` is set only when the state is 'ON'.
+ */
+export function goalForecast(goal, bets, today) {
+  const total = sum(bets, profit);
+  const inside = bets.filter((b) => !ruleBreaks(goal, b).length);
+  const results = inside.filter((b) => isDecided(b) && b.date <= today).length;
+  const p = project(inside, today);
+  const at = (state, days = null) => ({ state, total, results, p, days });
+  if (total >= goal.pence) return at('REACHED');
+  if (!p) return at('WAITING');
+  if (!p.perDay) return at('IDLE');
+  const { bets: count, expectedPence } = p.estimate(YEAR);
+  if (!count || expectedPence <= 0) return at('OFF');
+  const days = firstDay((day) => total + p.estimate(day).expectedPence >= goal.pence);
+  return days ? at('ON', days) : at('FAR');
+}
+
+/** The days to the goal if results go well or badly, at the edges of the likely range. Null is not within GOAL_YEARS. */
+export const goalRange = (goal, f) => ({
+  good: firstDay((day) => f.total + f.p.estimate(day).highPence >= goal.pence),
+  bad: firstDay((day) => f.total + f.p.estimate(day).lowPence >= goal.pence),
+});
+
+/** The chances of reaching the goal at some point in the next year, and of being down overall at the end of it. */
+export function yearAhead(goal, f) {
+  const { p, total } = f;
+  const count = Math.min(YEAR_BETS, p.estimate(YEAR).bets);
+  const [a, b] = [p.won + 0.5, p.basedOn - p.won + 0.5];
+  /** `next` is the chance that the next bet wins, after `wins` from `placed`. */
+  const walk = (next) => {
+    const change = (wins, placed) => total + wins * p.payoutPence - placed * p.exactStake;
+    // Each list holds the chance of every number of wins so far. The first drops those that have got there.
+    let [trying, all] = [[1], [1]];
+    let reach = 0;
+    for (let placed = 0; placed < count; placed++) {
+      const step = (from) => {
+        const to = Array(placed + 2).fill(0);
+        from.forEach((chance, wins) => {
+          const win = chance * next(wins, placed);
+          to[wins + 1] += win;
+          to[wins] += chance - win;
+        });
+        return to;
+      };
+      all = step(all);
+      trying = step(trying).map((chance, wins) => {
+        if (change(wins, placed + 1) < goal.pence) return chance;
+        reach += chance;
+        return 0;
+      });
+    }
+    return { reach, down: sum(all.map((chance, wins) => (change(wins, count) < 0 ? chance : 0)), (x) => x) };
+  };
+  // The strike rate is itself uncertain, and each result says a little more about it.
+  return { yours: walk((wins, placed) => (a + wins) / (a + b + placed)), normal: walk(() => p.oddsRate) };
+}
+
+/** Never 0 or 10 in 10, because nothing is certain. */
+export const inTen = (chance) => (chance < 0.05 ? 'Under 1 in 10' : chance > 0.95 ? 'Over 9 in 10' : `${Math.min(9, Math.max(1, Math.round(chance * 10)))} in 10`);
+
+/** The big words at the top of the goal's page. */
+export function goalHeadline(goal, f, today) {
+  return { REACHED: 'You got there', WAITING: 'Not yet', IDLE: 'No recent bets', OFF: 'Not on course', FAR: `Over ${GOAL_YEARS} years`, ON: f.days && monthYear(addDays(today, f.days)) }[f.state];
+}
+
+/** What goes under it: what it's for, then a line or two on what it rests on. */
+export function goalLines(goal, f) {
+  const aim = shortMoney(goal.pence);
+  const standing = f.total > 0 ? `${formatMoney(f.total)} up` : f.total < 0 ? `${formatMoney(-f.total)} down` : 'level';
+  const record = f.p && `You've won ${f.p.won || 'none'} of your last ${f.p.basedOn} bets`;
+  const early = f.p?.isEarly && f.state !== 'REACHED' && f.state !== 'IDLE' ? `It will jump about until you have ${PROJECTION_WINDOW} results.` : '';
+  switch (f.state) {
+    case 'REACHED': return [`Your goal was ${aim} profit`, `You're ${standing}. You can leave it here, or change your goal.`];
+    case 'WAITING': return [`For ${aim} profit`, `You're ${standing}. The forecast starts after ${PROJECTION_MINIMUM} results inside your rules. You have ${f.results || 'none'}.`];
+    case 'IDLE': return [`For ${aim} profit`, `You're ${standing}. There's no rush. The forecast comes back when you add a bet inside your rules.`];
+    case 'OFF': return [`For ${aim} profit at your current win rate`, [`You're ${standing}. ${record}. That isn't enough to make money at your odds.`, early].filter(Boolean).join(' ')];
+    default: return [`Where your plan could lead: ${aim} profit`, [`You're ${standing}. ${record}, and this carries on at that rate.`, early].filter(Boolean).join(' ')];
+  }
+}
+
+/** The line under the bar on the Overview. */
+export function goalNote(goal, f, today) {
+  const date = f.state === 'ON' && monthYear(addDays(today, f.days));
+  return { REACHED: 'You got there.', WAITING: `The forecast starts after ${PROJECTION_MINIMUM} results inside your rules.`, IDLE: 'The forecast comes back when you add a bet.', OFF: 'Not on course at your current win rate.',
+    FAR: `Over ${GOAL_YEARS} years away at your current win rate.`, ON: f.p?.isEarly ? `Rough guess: ${date}. Not a guarantee.` : `${date} if you stick to your plan. Not a guarantee.` }[f.state];
+}
+
+/** What the rules ask for, once both wins are filled in. */
+export function goalTakes(stakePence, lowWinPence, highWinPence, format) {
+  const price = (win) => showOdds(parseOdds((1 + win / stakePence).toFixed(2)) ?? { num: 1, den: 100 }, format);
+  const need = guideNeed({ num: lowWinPence + highWinPence, den: 2 * stakePence });
+  const range = lowWinPence === highWinPence ? `A ${shortMoney(lowWinPence)} win from ${shortMoney(stakePence)} is ${price(lowWinPence)}.`
+    : `A ${shortMoney(lowWinPence)} to ${shortMoney(highWinPence)} win from ${shortMoney(stakePence)} is ${price(lowWinPence)} to ${price(highWinPence)}.`;
+  return `${range} You need to win ${need.short === ODDS_GUIDE.often ? need.short : `about ${need.short.replace(/^just (over|under) /, '')}`} just to come out level.`;
 }
 
 // ---- Filters ----

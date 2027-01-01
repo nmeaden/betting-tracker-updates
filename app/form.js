@@ -1,5 +1,5 @@
 // Adding and editing a bet. The rules match ui/BetForm.kt in the Android app.
-import { addDays, decimalOf, exactIn, exactOdds, moneyLine, parseMoney, parseOdds, plainMoney, showCombined, showOdds } from './domain.js';
+import { addDays, decimalOf, exactIn, exactOdds, moneyLine, parseMoney, parseOdds, plainMoney, lossesBefore, lossesNote, ruleBreaks, GOAL, showCombined, showOdds } from './domain.js';
 import { button, field, h, heading, panel, resultPicker, row, small, spread } from './ui.js';
 
 const MARKETS = {
@@ -109,7 +109,7 @@ export function oddsWarning(d, format) {
 }
 
 /** Draws the form into `root`. `draft` is changed as the person types. */
-export function drawForm(root, { draft, bets, today, note, caution, format, onSave }) {
+export function drawForm(root, { draft, bets, today, note, caution, format, goal, onSave }) {
   const pastLegs = bets.flatMap((b) => b.legs);
   const sports = [...new Set([...Object.keys(MARKETS), ...pastLegs.map((l) => l.sport)])];
   let showErrors = false;
@@ -202,6 +202,8 @@ export function drawForm(root, { draft, bets, today, note, caution, format, onSa
     const lines = [];
     if (hasOnePrice(draft) && draft.legs.some((l) => l.result === 'VOID')) lines.push(h('p', {}, 'If the bookmaker changed the price after a leg was void, change the total odds to match.'));
     if (warning) lines.push(h('p', { class: 'error' }, warning));
+    const breaks = bet && goal && !goal.isPaused ? ruleBreaks(goal, bet) : [];
+    if (breaks.length) lines.push(h('section', { class: 'panel outside', role: 'status' }, heading('Outside your rules'), [...breaks, lossesNote(lossesBefore(bets, bet))].filter(Boolean).map((line) => h('p', {}, line)), small(GOAL.outside)));
     if (bet) {
       lines.push(heading(moneyLine(bet, format)));
       if (bet.confidence !== null && draft.savedLate === null) lines.push(h('p', {}, `Saving locks your confidence at ${bet.confidence}%.`));

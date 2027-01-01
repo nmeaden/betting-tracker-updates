@@ -5,7 +5,7 @@
 
 :root {
   --background: #0e3b2b; --tone: #1a5540; --card: #0a2c20; --ink: #f2f7ef; --muted: #a9c7b6; --accent: #d6f04a; --on-accent: #12300f;
-  --rule: #24604a; --outline: #6f9a85; --quiet: #47685a; --down: #ff7f6e; --neutral: #8fa99b; --error: #ff9b8c;
+  --rule: #24604a; --outline: #6f9a85; --quiet: #47685a; --down: #ff7f6e; --neutral: #8fa99b; --error: #ff9b8c; --blip: #ff9de2;
   color-scheme: dark; accent-color: var(--accent);
 }
 * { box-sizing: border-box; margin: 0; }
@@ -229,3 +229,22 @@ summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid
 @keyframes nudge { to { transform: translateY(8px); } }
 @keyframes appear { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pointer.new, .pointer-arrow { animation: none; } }
+
+/* The long-term goal. */
+.chart .goal { stroke: var(--ink); stroke-width: 1.5; }
+.chart text.goal-name { fill: var(--ink); font-weight: 600; }
+.chart .goal-day { fill: var(--card); stroke: var(--ink); stroke-width: 2.5; }
+.tag { display: inline-block; margin-bottom: 8px; padding: 3px 12px; border: 1px solid var(--outline); border-radius: 99px; background: var(--card); font-size: 14px; font-weight: 600; }
+.outside { border: 1px solid var(--ink); }
+.chances th, .chances td { padding-right: 8px; vertical-align: bottom; }
+.chances thead th { color: var(--muted); font-size: 14px; font-weight: 400; line-height: 1.3; }
+.chances td { font-weight: 600; text-align: right; }
+.chances thead th + th { text-align: right; }
+.chances :last-child { padding-right: 0; }
+/* Bets outside the rules. Pink, because coral already means a loss, and a shape of its own so it doesn't rest on colour. */
+.chart .blip { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; fill: var(--card); }
+.chart .blip.after { fill: var(--blip); }
+.key.broke::before, .key.after::before { width: 9px; height: 9px; margin: 0 9px 0 3px; vertical-align: 0; border: 1.5px solid var(--ink); border-radius: 1px; transform: rotate(45deg); }
+.key.after::before { background: var(--blip); }
+.chart .inside { fill: var(--neutral); }
+.key.inside::before { width: 8px; height: 8px; margin: 0 9px 0 3px; vertical-align: 0; border-radius: 50%; background: var(--neutral); }

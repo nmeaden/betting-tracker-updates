@@ -27,6 +27,23 @@ const axes = (plot) => plot.ticks.map((tick, i) => {
   ];
 });
 
+const diamond = (x, y, r, kind) => h('path', { d: `M${x},${y - r}L${x + r},${y}L${x},${y + r}L${x - r},${y}Z`, class: `blip ${kind}` });
+
+/** The latest bets in order: a dot for one inside the rules, a diamond for one outside. */
+export function rulesStrip(width, kinds, description = '') {
+  const room = Math.floor(width / 14);
+  const slot = width / room;
+  return h('svg', { viewBox: `0 0 ${width} 44`, height: 44, class: 'chart still', role: 'img', 'aria-label': description },
+    kinds.slice(-room).map((kind, i) => (kind === 'inside' ? h('circle', { cx: (i + 0.5) * slot, cy: 22, r: 3.5, class: 'inside' }) : diamond((i + 0.5) * slot, 22, 5.5, kind))));
+}
+
+/** A diamond on each day with a bet outside the rules: hollow, or filled when it came after a loss. `blip` gives 'outside', 'after' or null for a point. */
+const blips = (points, blip, spot) => blip && points.map((p, i) => {
+  const kind = blip(p);
+  const [x, y] = spot(p, i);
+  return kind && diamond(x, y, 8, kind);
+});
+
 /** First and last date under the plot, and the middle one when there is room. */
 function dates(plot, marks, middle = marks[Math.floor(marks.length / 2)]) {
   const withYear = marks[0].date.slice(0, 4) !== marks.at(-1).date.slice(0, 4);
@@ -54,7 +71,7 @@ function interactive(plot, description, positions, onSelect, ...children) {
   return svg;
 }
 
-export function lineChart(width, points, format, selected, onSelect, description, { reference = null, fixed = false } = {}) {
+export function lineChart(width, points, format, selected, onSelect, description, { reference = null, fixed = false, blip = null } = {}) {
   const values = points.map((p) => p.value);
   // A running total starts from zero on the day before the first point.
   const ticks = fixed ? niceTicks(0, 100) : niceTicks(Math.min(...values), Math.max(...values));
@@ -69,7 +86,8 @@ export function lineChart(width, points, format, selected, onSelect, description
     reference != null && h('line', { x1: plot.left, x2: plot.right, y1: plot.y(reference), y2: plot.y(reference), class: 'reference' }),
     h('path', { d: `M${path.map((xy) => xy.join(',')).join('L')}`, class: 'series' }),
     selected != null && h('line', { x1: xs[at], x2: xs[at], y1: plot.top, y2: plot.bottom, class: 'zero' }),
-    h('circle', { cx: xs[at], cy: plot.y(points[at].value), r: 5, class: 'marker' }));
+    h('circle', { cx: xs[at], cy: plot.y(points[at].value), r: 5, class: 'marker' }),
+    blips(points, blip, (p, i) => [xs[i], plot.y(p.value)]));
 }
 
 /** Yellow above the line and coral below it. */
@@ -93,12 +111,13 @@ export function barChart(width, points, format, selected, onSelect, description)
     }));
 }
 
-/** Profit so far, then a fan of where it could go. Points from `now` on carry `outer` and `inner` ranges. */
-export function fanChart(width, points, now, format, selected, onSelect, description) {
-  const values = points.flatMap((p) => [p.value, p.odds ?? p.value, ...(p.outer ?? [])]);
+/** Profit so far, then a fan of where it could go. Points from `now` on carry `outer` and `inner` ranges. `goal` is a line to reach, with the day it's forecast for if there is one. */
+export function fanChart(width, points, now, format, selected, onSelect, description, goal = null, blip = null) {
+  const values = [goal?.value ?? 0, ...points.flatMap((p) => [p.value, p.odds ?? p.value, ...(p.outer ?? [])])];
   const plot = plotFor(width, niceTicks(Math.min(...values), Math.max(...values)), format);
   const first = dayNumber(points[0].date);
-  const xs = points.map((p) => plot.left + ((dayNumber(p.date) - first) / (dayNumber(points.at(-1).date) - first)) * (plot.right - plot.left));
+  const xOf = (date) => plot.left + ((dayNumber(date) - first) / (dayNumber(points.at(-1).date) - first)) * (plot.right - plot.left);
+  const xs = points.map((p) => xOf(p.date));
   const line = (list) => `M${list.map((xy) => xy.join(',')).join('L')}`;
   const spot = (p, i) => [xs[i], plot.y(p.value)];
   const ahead = points.map((p, i) => ({ ...p, x: xs[i] })).slice(now);
@@ -109,11 +128,14 @@ export function fanChart(width, points, now, format, selected, onSelect, descrip
     axes(plot), dates(plot, marks, marks[now]),
     h('path', { d: band('outer'), class: 'fan' }), h('path', { d: band('inner'), class: 'fan' }),
     h('line', { x1: xs[now], x2: xs[now], y1: plot.top, y2: plot.bottom, class: 'grid' }),
+    goal && [h('line', { x1: plot.left, x2: plot.right, y1: plot.y(goal.value), y2: plot.y(goal.value), class: 'goal' }), h('text', { x: plot.left + 6, y: plot.y(goal.value) - 6, class: 'goal-name' }, goal.label)],
     h('path', { d: line(points.slice(0, now + 1).map(spot)), class: 'series' }),
     h('path', { d: line(ahead.map((p) => [p.x, plot.y(p.odds)])), class: 'odds' }),
     h('path', { d: line(ahead.map((p) => [p.x, plot.y(p.value)])), class: 'middle' }),
+    goal?.date && h('circle', { cx: xOf(goal.date), cy: plot.y(goal.value), r: 6, class: 'goal-day' }),
     selected != null && h('line', { x1: xs[at], x2: xs[at], y1: plot.top, y2: plot.bottom, class: 'zero' }),
-    h('circle', { cx: xs[at], cy: plot.y(points[at].value), r: 5, class: at > now ? 'marker ahead' : 'marker' }));
+    h('circle', { cx: xs[at], cy: plot.y(points[at].value), r: 5, class: at > now ? 'marker ahead' : 'marker' }),
+    blips(points.slice(0, now + 1), blip, spot));
 }
 
 /** One bar for each number of wins, as tall as it is likely. */
