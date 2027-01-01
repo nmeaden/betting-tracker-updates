@@ -190,3 +190,18 @@ button.answer:active, .next:active { background: var(--tone); }
 .chart .neutral { fill: var(--muted); }
 .chart .empty-bar { fill: var(--rule); }
 .track.level > div { background: var(--muted); }
+
+/* The odds and chance guide. The names of the columns stay in view while the scale scrolls. */
+.scale-row { position: relative; display: grid; grid-template-columns: 1.1fr 1fr 1.25fr 1fr; align-items: center; column-gap: 6px; min-height: 48px; padding: 5px 12px; color: #10201a; font-size: 16px; font-weight: 600; text-align: center; }
+.scale-row > [aria-hidden]:nth-of-type(2) { text-align: left; }
+.scale-row b { font-size: 28px; }
+.scale-row .look { display: block; padding: 3px 0; border-radius: 8px; background: var(--card); color: var(--ink); font-size: 26px; }
+.scale-head { position: sticky; top: env(safe-area-inset-top); z-index: 1; min-height: 0; padding-block: 8px; background: var(--background); color: var(--ink); font-size: 14px; }
+.scale-head > :first-child { text-align: left; }
+.zone { border-radius: 12px; overflow: hidden; background: var(--card); }
+.zone header { padding: 12px; }
+.zone h2 { color: var(--accent); }
+.zone.usual { border: 3px solid var(--ink); }
+.zone.usual header { background: var(--ink); }
+.zone.usual header > * { color: var(--background); }
+.verdict { padding: 12px; border-radius: 8px; color: #10201a; font-size: 15px; }

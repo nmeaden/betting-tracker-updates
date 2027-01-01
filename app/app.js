@@ -1,6 +1,6 @@
 import {
-  ABOUT, NO_FILTER, ODDS_BANDS, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
-  instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseMoney,
+  ABOUT, NO_FILTER, ODDS_BANDS, ODDS_GUIDE, PRESETS, PROJECTION_MINIMUM, RESULTS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
+  guidePrices, guideText, guideVerdict, instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, oddsText, parseChance, parseMoney, parseOdds,
   percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, situation, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, winningsLines, writeReport,
 } from './domain.js';
@@ -21,7 +21,7 @@ const isInstalled = () => matchMedia('(display-mode: standalone)').matches || na
 let store;
 let today = todayHere();
 let installPrompt = null;
-/** What is on top of the tabs: null, 'settings', 'about', one part of the Report, a slip being read, or a bet being typed in. */
+/** What is on top of the tabs: null, 'settings', 'about', 'guide', one part of the Report, a slip being read, or a bet being typed in. */
 let page = null;
 const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, figure: null, openResults: new Set(), showReasons: false };
 
@@ -646,6 +646,7 @@ function settings() {
       button('Restore a backup', restore),
       button('Export to spreadsheet', () => saveFile(`betting-tracker-${today}.csv`, 'text/csv', toCsv(store.bets)), { disabled: !has }),
       small('A backup from the Android app works here too, and the other way round.')),
+    button(ODDS_GUIDE.link, () => swap('guide')),
     shareButton(),
     aboutLink(),
   ];
@@ -686,11 +687,61 @@ function about() {
   ];
 }
 
+// ---- Odds and chance guide ----
+
+/** One for each step of 5%, from 95% down. */
+const BANDS = ['#2fc46b', '#4dcd62', '#6bd658', '#8bdc4e', '#a2dd49', '#b5dd45', '#cfe443', '#e9e645', '#ffdf46', '#ffcb45', '#ffb648', '#ffa04f', '#ff8c69', '#ff7d85', '#f783b4', '#cf97f0', '#b3a0f5', '#9db0fa', '#8cc4fb'];
+const VERDICT_BANDS = { LEAVE_IT: 13, TOO_TIGHT: 9, GOOD_PRICE: 2, TOO_GOOD: 15 };
+
+function guide() {
+  const g = ODDS_GUIDE;
+  const scaleRow = (chance) => {
+    const [breakEven, lookFor, tooGood] = Object.values(guidePrices(chance)).map(guideText);
+    return h('div', { class: 'scale-row', style: `background:${BANDS[(95 - chance) / 5]}` },
+      h('span', { class: 'hidden' }, `${chance}% chance: breaks even at ${breakEven}, look for ${lookFor} or more, too good from ${tooGood}`),
+      [h('b', {}, `${chance}%`), breakEven, h('b', { class: 'look' }, `${lookFor}+`), `${tooGood}+`].map((cell) => h('span', { 'aria-hidden': 'true' }, cell)));
+  };
+  const zone = ({ title, detail, from, to, usual }) => h('section', { class: `zone${usual ? ' usual' : ''}` },
+    h('header', {}, heading(title), small(detail)), Array.from({ length: (from - to) / 5 + 1 }, (_, i) => scaleRow(from - i * 5)));
+  return [
+    checker(),
+    h('p', {}, g.intro),
+    h('div', { class: 'scale-row scale-head', 'aria-hidden': 'true' }, g.columns.map((name) => h('span', {}, name))),
+    ...g.zones.map(zone),
+    panel(heading(g.meaning), g.meanings.map(([name, detail]) => h('div', { class: 'reason' }, h('strong', {}, name), h('p', {}, detail)))),
+    panel(heading(g.trebleTitle), g.treble.map((line) => h('p', {}, line))),
+    small(g.caution),
+  ];
+}
+
+/** Says whether the odds are worth taking at a chance, as they're typed. */
+function checker() {
+  const g = ODDS_GUIDE;
+  const result = h('div', { role: 'status' });
+  const check = () => {
+    const [percentage, odds] = [parseChance(chance.value), parseOdds(price.value)];
+    const wrong = [[chance, percentage], [price, odds]].filter(([input, value]) => {
+      const isWrong = input.value.trim() !== '' && !value;
+      input.setAttribute('aria-invalid', String(isWrong));
+      return isWrong;
+    });
+    if (!percentage || !odds) return result.replaceChildren(h('p', {}, wrong.length ? g.checkProblem : g.checkHint));
+    const verdict = guideVerdict(percentage, odds);
+    const prices = guidePrices(percentage);
+    return result.replaceChildren(h('div', { class: 'verdict', style: `background:${BANDS[VERDICT_BANDS[verdict]]}` }, h('div', { class: 'big' }, g.verdicts[verdict]),
+      h('p', {}, `This chance breaks even at ${guideText(prices.breakEven)}. Look for ${guideText(prices.lookFor)} or more.`), verdict === 'TOO_GOOD' && h('p', {}, g.recheckWhy)));
+  };
+  const chance = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', oninput: check });
+  const price = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', oninput: check });
+  check();
+  return panel(heading(g.check), row(field(g.chance, chance), field(g.odds, price)), result);
+}
+
 // ---- Drawing the page ----
 
 const TABS = { overview: ['Overview', 'chart', overview], bets: ['Bets', 'list', betsTab], report: ['Report', 'report', reportTab] };
 
-const TITLES = { settings: 'Settings', about: ABOUT.link };
+const TITLES = { settings: 'Settings', about: ABOUT.link, guide: ODDS_GUIDE.link };
 
 function showTab(tab) {
   Object.assign(ui, { tab, selected: null, ahead: null, outcome: null });
@@ -714,6 +765,7 @@ function draw() {
         draft?.id ? iconButton('delete', 'Delete bet', remove) : ''), main);
     if (page === 'settings') main.append(...settings());
     else if (page === 'about') main.append(...about());
+    else if (page === 'guide') main.append(...guide());
     else if (part) add(main, part.body);
     else if (page.reading) main.append(panel(h('div', { role: 'status' }, heading('Reading the slip…')), h('progress', { 'aria-label': 'Reading the slip' }), small('The first time takes longer, because it downloads the slip reader (about 5 MB). Your photo stays on this device.')));
     else drawForm(main, { draft, note, bets: store.bets, today, onSave: (bet) => { if (change(() => store.save(bet), 'Bet saved')) close(); } });

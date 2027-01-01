@@ -728,3 +728,60 @@ export const ABOUT = {
   shareText: "I use this to keep track of my bets. It's free and for over 18s. Open the link, then pick iPhone or Android.",
   installPage: 'https://nmeaden.github.io/betting-tracker-updates/',
 };
+
+// ---- The "Odds and chance guide" page. domain/OddsGuide.kt has the same sums and words. ----
+
+export const ODDS_GUIDE = {
+  link: 'Odds and chance guide',
+  intro: 'Find the chance of winning on the left. The “look for” odds are the lowest worth taking.',
+  columns: ['Chance', 'Break even', 'Look for', 'Too good?'],
+  zones: [
+    { title: 'Very safe', detail: 'Almost sure things, but the odds are rarely worth it.', from: 95, to: 90 },
+    { title: 'Usual range for one leg', detail: "Most legs in the app's picks are rated in this range.", from: 85, to: 60, usual: true },
+    { title: 'In between', detail: 'Close to a coin toss.', from: 55, to: 50 },
+    { title: 'Usual range for a treble', detail: 'The chance of all three legs winning together.', from: 45, to: 25, usual: true },
+    { title: 'Long shots', detail: 'Big payouts that rarely land.', from: 20, to: 5 },
+  ],
+  check: 'Check a bet',
+  chance: 'Chance (%)',
+  odds: 'Odds',
+  checkHint: "Type in a chance and the odds you're offered.",
+  checkProblem: 'The chance should be between 1 and 99, and the odds should look like 1.62.',
+  verdicts: { LEAVE_IT: 'Leave it', TOO_TIGHT: 'Too tight', GOOD_PRICE: 'Good price', TOO_GOOD: 'Looks too good, so recheck' },
+  recheckWhy: "Odds this high usually mean the chance is overrated, or there's news you've missed.",
+  meaning: 'What the columns mean',
+  meanings: [
+    ['Break even', "100 divided by the chance. Over many bets at these odds you'd end up level."],
+    ['Look for', 'Break even plus about 2.5%, as a small cushion.'],
+    ['Too good?', '10% or more above break even. Bookmakers rarely miss by that much, so check the team news and the chance again.'],
+  ],
+  trebleTitle: 'How three legs add up',
+  treble: [
+    'Multiply the three odds together, and multiply the three chances too.',
+    "Three legs at 65% and 1.58 make a treble at 27% and 3.94. That's a good price, because it breaks even at about 3.64. It would still lose about 7 times in 10.",
+    '3/1 is 4.00 and 4/1 is 5.00, so those bets need to win 25% and 20% of the time to come out level.',
+  ],
+  caution: 'The guide is only as good as the chance you put in. If a 65% chance is really 60%, then 1.58 is a losing price.',
+};
+
+/** Decimal odds in hundredths, so 158 is 1.58. */
+export function guidePrices(chance) {
+  const hundredths = (top) => Math.floor((top / chance) * 100 + 0.5 + 1e-7);
+  return { breakEven: hundredths(100), lookFor: hundredths(102.5), tooGood: hundredths(110) };
+}
+export const guideText = (hundredths) => (hundredths / 100).toFixed(2);
+
+export function guideVerdict(chance, odds) {
+  const { lookFor, tooGood } = guidePrices(chance);
+  // A hair's breadth of room, so odds of exactly the price shown count as reaching it.
+  const offered = decimalOf(odds) * 100 + 1e-6;
+  if (offered * chance < 10_000) return 'LEAVE_IT';
+  return offered < lookFor ? 'TOO_TIGHT' : offered < tooGood ? 'GOOD_PRICE' : 'TOO_GOOD';
+}
+
+/** Reads 65, 62.5 or 65%. Null unless it's from 1 to 99. */
+export function parseChance(text) {
+  const typed = text.trim().replace(/%$/, '').trim();
+  const chance = /^\d{1,2}(\.\d*)?$/.test(typed) ? Number(typed) : 0;
+  return chance >= 1 && chance <= 99 ? chance : null;
+}
