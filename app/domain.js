@@ -724,4 +724,7 @@ export const ABOUT = {
   ],
   help: 'If betting stops being fun, the National Gambling Helpline is free and open 24 hours a day.',
   helpline: '0808 8020 133',
+  share: 'Share this app',
+  shareText: "I use this to keep track of my bets. It's free and for over 18s. Open the link, then pick iPhone or Android.",
+  installPage: 'https://nmeaden.github.io/betting-tracker-updates/',
 };

@@ -646,6 +646,7 @@ function settings() {
       button('Restore a backup', restore),
       button('Export to spreadsheet', () => saveFile(`betting-tracker-${today}.csv`, 'text/csv', toCsv(store.bets)), { disabled: !has }),
       small('A backup from the Android app works here too, and the other way round.')),
+    shareButton(),
     aboutLink(),
   ];
 }
@@ -655,6 +656,25 @@ function settings() {
 /** The quiet way in: on the Overview until there are results, and at the end of Settings. */
 const aboutLink = () => button(ABOUT.link, () => (page ? swap('about') : open('about')), { kind: 'text' });
 
+/** Sends the link to the install page, which has the steps for each kind of phone. */
+async function shareApp() {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Betting Tracker', text: ABOUT.shareText, url: ABOUT.installPage });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return; // They closed the share menu.
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${ABOUT.shareText}\n${ABOUT.installPage}`);
+    toast('Link copied. Paste it into a message.');
+  } catch {
+    toast(`Send your friend this link: ${ABOUT.installPage}`);
+  }
+}
+const shareButton = () => button(ABOUT.share, shareApp);
+
 function about() {
   return [
     h('p', { class: 'about-headline' }, ABOUT.headline),
@@ -662,6 +682,7 @@ function about() {
     panel(ABOUT.reasons.map(([title, detail]) => h('div', { class: 'reason' }, h('strong', {}, title), h('p', {}, detail)))),
     panel(heading('Good to know'), ABOUT.goodToKnow.map(small), small(ABOUT.help),
       h('a', { class: 'outlined', href: `tel:${ABOUT.helpline.replaceAll(' ', '')}` }, `Call ${ABOUT.helpline}`)),
+    shareButton(),
   ];
 }
 

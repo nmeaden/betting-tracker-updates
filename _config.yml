@@ -1,0 +1,10 @@
+# The install page, and what shows when its link is sent in a message.
+title: Betting Tracker
+description: Keep track of your bets, with charts and a report in plain words. Free, for iPhone and Android.
+url: https://nmeaden.github.io
+theme: jekyll-theme-primer
+defaults:
+  - scope:
+      path: ""
+    values:
+      image: /app/icons/slip-512.png
