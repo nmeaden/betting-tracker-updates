@@ -1,5 +1,5 @@
 {
-  "version": "0.8.27",
-  "file": "betting-tracker-0.8.27.apk",
-  "notes": "A top bar to play with: flip the title for your week, month and all-time profit, pull down for this month, throw the ball, or tap the eye to hide your amounts. There's also a day and night mode, your last five results, a ring for your monthly limit, and backups that save your goal, settings and slip photos."
+  "version": "0.8.28",
+  "file": "betting-tracker-0.8.28.apk",
+  "notes": "Updates now install inside the app. Tap Update now and the new version installs itself, without Android's install screen on most phones. You'll still see that screen for this update, and the next one will use the new way."
 }
