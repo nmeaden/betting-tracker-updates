@@ -287,6 +287,42 @@
           "why": "Black has had four or more rebounds in seven of his last eight games, and Detroit give up the fifth most in the league. The risk is that he often clears this line by only one or two."
         }
       ]
+    },
+    {
+      "date": "2027-01-02",
+      "note": "Place by 1:45 PM. Pays about 3.40. No \"most corners\" on your app? Swap that leg for Falkirk or draw v Hibs (3 PM) at 1.57 or better.",
+      "legs": [
+        {
+          "sport": "Football",
+          "event": "Torino v Venezia",
+          "market": "Double chance",
+          "selection": "Torino or draw",
+          "odds": "1.34",
+          "start": "2 PM",
+          "chance": 76,
+          "why": "Venezia haven't won away all season: one draw and six defeats. Torino's four home defeats all came against Milan, Roma, Como and Lazio. The risk is two Torino regulars out injured. Lowest price 1.33."
+        },
+        {
+          "sport": "Football",
+          "event": "Sunderland v Hull City",
+          "market": "Double chance",
+          "selection": "Hull City or draw",
+          "odds": "1.80",
+          "start": "3 PM",
+          "chance": 60,
+          "why": "Sunderland have no win in six games this season when they've had most of the ball, and Hull always let the other side have it. The risk is Hull's last game, a 5-0 home defeat. Lowest price 1.71."
+        },
+        {
+          "sport": "Football",
+          "event": "Real Sociedad v Osasuna",
+          "market": "Most corners",
+          "selection": "Real Sociedad most corners",
+          "odds": "1.41",
+          "start": "5:30 PM",
+          "chance": 76,
+          "why": "Osasuna have lost the corner count in all eight away games. Sociedad average nearly seven corners at home. The risk is a level count, which loses. Lowest price 1.35."
+        }
+      ]
     }
   ]
 }
