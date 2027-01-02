@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Keep track of your bets, with charts and a report in plain words.">
   <meta name="theme-color" content="#0E3B2B">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <meta name="apple-mobile-web-app-title" content="Bet Tracker">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no, date=no">
@@ -14,6 +14,8 @@
   <link rel="icon" href="icons/slip-192.png">
   <link rel="apple-touch-icon" href="icons/slip-apple-touch.png">
   <link rel="stylesheet" href="style.css">
+  <!-- Not a module, so the page is never drawn in the wrong colours first. -->
+  <script src="look.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>

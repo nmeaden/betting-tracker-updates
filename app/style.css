@@ -1,4 +1,4 @@
-/* The Android app's "Pitch" look, from ui/Theme.kt. */
+/* The Android app's "Pitch" look by night and by day, from ui/Theme.kt. */
 @font-face { font-family: Barlow; src: url(fonts/barlow_regular.ttf); font-weight: 400; font-display: swap; }
 @font-face { font-family: Barlow; src: url(fonts/barlow_semibold.ttf); font-weight: 600; font-display: swap; }
 @font-face { font-family: 'Barlow Condensed'; src: url(fonts/barlowcondensed_bold.ttf); font-weight: 700; font-display: swap; }
@@ -6,8 +6,18 @@
 :root {
   --background: #0e3b2b; --tone: #1a5540; --card: #0a2c20; --ink: #f2f7ef; --muted: #a9c7b6; --accent: #d6f04a; --on-accent: #12300f;
   --rule: #24604a; --outline: #6f9a85; --quiet: #47685a; --down: #ff7f6e; --neutral: #8fa99b; --error: #ff9b8c; --blip: #ff9de2;
+  --raised: #123f2f; --on-down: #12300f; --ball: #d6f04a; --toast-action: #4c5f00;
   color-scheme: dark; accent-color: var(--accent);
 }
+/* Yellow can't be read on a pale page, so up is green by day. */
+:root[data-look=day] {
+  --background: #e9f2e4; --tone: #cfe1c8; --card: #ffffff; --ink: #0e2e21; --muted: #466355; --accent: #146b3a; --on-accent: #ffffff;
+  --rule: #cfdfc9; --outline: #6b8a78; --quiet: #c3d6c4; --down: #ee6c52; --neutral: #6f8a7b; --error: #b3261e; --blip: #e255b5;
+  --raised: #f6faf3; --on-down: #2b0500; --ball: #d6f04a; --toast-action: #d6f04a;
+  color-scheme: light;
+}
+/* An iPhone always draws the clock in white over an installed app, so it needs something dark behind it. */
+:root[data-look=day] #app::before { content: ''; position: fixed; z-index: 2; inset: 0 0 auto; height: env(safe-area-inset-top); background: #0e3b2b; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html { background: var(--background); -webkit-text-size-adjust: 100%; }
@@ -89,7 +99,7 @@ button.panel { font-weight: 400; }
 .segments span { display: block; padding: 12px 2px; }
 .segments :checked + span { background: var(--quiet); }
 .segments .won :checked + span { background: var(--accent); color: var(--on-accent); }
-.segments .lost :checked + span { background: var(--down); color: var(--on-accent); }
+.segments .lost :checked + span { background: var(--down); color: var(--on-down); }
 
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tile { padding: 12px; gap: 2px; position: relative; border: 1px solid transparent; text-align: left; align-content: start; }
@@ -138,7 +148,7 @@ nav button { flex: 1; max-width: 213px; display: grid; gap: 4px; justify-items: 
 nav span { display: grid; place-items: center; width: 60px; height: 32px; border-radius: 99px; }
 nav [aria-current] span { background: var(--accent); color: var(--on-accent); }
 
-dialog { width: min(400px, calc(100vw - 48px)); margin: auto; padding: 24px; border: 0; border-radius: 20px; background: #123f2f; color: var(--ink); }
+dialog { width: min(400px, calc(100vw - 48px)); margin: auto; padding: 24px; border: 0; border-radius: 20px; background: var(--raised); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 dialog[open] { display: grid; gap: 14px; }
 dialog.sheet { width: 100%; max-width: 640px; max-height: 88dvh; margin: auto auto 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; grid-template-rows: minmax(0, 1fr) auto; }
@@ -146,7 +156,7 @@ dialog.sheet { width: 100%; max-width: 640px; max-height: 88dvh; margin: auto au
 
 #toast { position: fixed; z-index: 3; inset: auto 16px calc(92px + env(safe-area-inset-bottom)); max-width: 608px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 8px; background: var(--ink); color: var(--background); visibility: hidden; opacity: 0; transition: opacity .2s; }
 #toast.shown { visibility: visible; opacity: 1; }
-#toast .text { color: #4c5f00; margin: -10px -8px; }
+#toast .text { color: var(--toast-action); margin: -10px -8px; }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 
 progress { width: 100%; accent-color: var(--accent); }
@@ -218,11 +228,11 @@ summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid
 .pointer { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .pointer.new { animation: appear .25s; }
 .pointer-dark { position: absolute; inset: 0; background: rgb(0 0 0 / .74); pointer-events: auto; touch-action: none; }
-.pointer-ring { position: absolute; border: 3px solid var(--accent); border-radius: 28px; box-shadow: 0 0 0 12px rgb(0 0 0 / .74); clip-path: inset(0); }
-.pointer-arrow { position: absolute; fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; animation: nudge .65s ease-in-out infinite alternate; }
+.pointer-ring { position: absolute; border: 3px solid var(--ball); border-radius: 28px; box-shadow: 0 0 0 12px rgb(0 0 0 / .74); clip-path: inset(0); }
+.pointer-arrow { position: absolute; fill: none; stroke: var(--ball); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; animation: nudge .65s ease-in-out infinite alternate; }
 .pointer-arrow.down { rotate: 180deg; }
 .pointer > .step-note { position: absolute; left: 16px; right: 16px; max-width: 420px; margin: 0 auto; overflow-y: auto; pointer-events: auto; }
-.step-note { padding: 14px 16px; border: 2px solid var(--accent); border-radius: 16px; background: #123f2f; }
+.step-note { padding: 14px 16px; border: 2px solid var(--accent); border-radius: 16px; background: var(--raised); }
 .step-note:has(.row) { padding-bottom: 4px; }
 .step-note:focus { outline: none; }
 .step-count { color: var(--accent); font-size: 14px; }
@@ -250,3 +260,53 @@ summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid
 .key.inside::before { width: 8px; height: 8px; margin: 0 9px 0 3px; vertical-align: 0; border-radius: 50%; background: var(--neutral); }
 .track.from-zero > div { position: absolute; top: 0; }
 .track.from-zero > .down { background: var(--down); }
+
+/* The top bar. It covers what scrolls under it, and the slip comes out from beneath. */
+.top-bar { position: sticky; z-index: 1; top: 0; margin-top: calc(-1 * env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); background: linear-gradient(var(--background) calc(100% - 8px), transparent); touch-action: none; user-select: none; -webkit-user-select: none; }
+.top-bar .bar { position: relative; min-height: 68px; }
+.top-bar h1 { min-width: 0; }
+.top-bar .icon, .flip, .ball { transition: transform .35s cubic-bezier(.3, 2, .5, 1); }
+.top-bar .icon:active { transform: scale(.84); transition-duration: .06s; }
+.eye.on { color: var(--accent); }
+.flip { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 52px; padding: 2px 10px 2px 12px; border: 1px solid var(--outline); border-radius: 10px; background: var(--card); text-align: left; }
+.flip:active { transform: scale(.92); transition-duration: .06s; }
+.flip svg { flex: none; fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.flip-words { display: grid; }
+.flip small { color: var(--muted); font: 400 13px/1.15 Barlow, sans-serif; }
+.flaps { display: flex; white-space: pre; font: 700 26px/1.04 'Barlow Condensed', Barlow, sans-serif; perspective: 300px; }
+.flaps.long { font-size: 21px; line-height: 27px; }
+.flaps i { font-style: normal; }
+.flap { animation: flap .34s both cubic-bezier(.3, 1.5, .6, 1); }
+@keyframes flap { from { transform: rotateX(-92deg); opacity: 0; } 30% { opacity: 1; } }
+.ball-spot { flex: none; width: 48px; height: 48px; }
+.ball { position: fixed; z-index: 1; inset: 0 auto auto 0; width: 48px; height: 48px; padding: 5px; border: 0; border-radius: 50%; background: none; touch-action: none; transition: none; --marks: #0e3b2b; }
+.ball svg { display: block; width: 100%; height: 100%; pointer-events: none; clip-path: circle(46%); }
+.ball circle { fill: var(--ball); }
+.ball path { fill: none; stroke: var(--marks); stroke-linecap: round; }
+.ball .patches, .ball .shade { fill: var(--marks); stroke: none; }
+.ball .shade { opacity: .22; }
+.grip { position: absolute; left: 50%; bottom: -6px; width: 72px; height: 24px; margin-left: -36px; display: grid; place-items: center; border: 0; background: none; }
+.grip span { width: 36px; height: 4px; border-radius: 2px; background: var(--outline); }
+.drawer { display: flex; align-items: flex-end; height: 0; padding: 0 16px; overflow: hidden; }
+.drawer.eased { transition: height .38s cubic-bezier(.3, 1.35, .5, 1); }
+.slip { flex: 1; padding: 12px 16px 24px; border: 0; background: var(--ink); color: var(--background); text-align: left; font: 400 17px/1.4 Barlow, system-ui, sans-serif;
+  --torn: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 12px 100%; -webkit-mask: var(--torn); mask: var(--torn); }
+.slip-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
+.slip-line + .slip-line { border-top: 1px solid color-mix(in srgb, var(--background) 25%, transparent); }
+
+.form-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.form-tiles { display: flex; gap: 4px; }
+.form-tile { width: 40px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; background: none; }
+.form-tile span { display: grid; place-items: center; width: 34px; height: 40px; border-radius: 7px; background: var(--quiet); font: 700 21px/1 'Barlow Condensed', Barlow, sans-serif; transition: transform .35s cubic-bezier(.3, 2, .5, 1); }
+.form-tile.won span { background: var(--accent); color: var(--on-accent); }
+.form-tile.lost span { background: var(--down); color: var(--on-down); }
+.form-tile[aria-expanded=true] span { transform: translateY(-3px) scale(1.12); }
+.limit { display: flex; align-items: center; gap: 16px; }
+.limit > div:last-child { min-width: 0; display: grid; gap: 4px; }
+.ring { flex: none; display: grid; place-items: center; }
+.ring > * { grid-area: 1 / 1; }
+.ring svg { transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: var(--rule); stroke-width: 9; }
+.ring .left { stroke: var(--accent); stroke-linecap: round; }
+.ring.over .grid { stroke: var(--down); }
+@media (prefers-reduced-motion: reduce) { .top-bar *, .form-tile span { animation: none !important; transition: none !important; } }
