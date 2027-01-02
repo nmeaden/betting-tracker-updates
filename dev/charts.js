@@ -90,7 +90,7 @@ export function lineChart(width, points, format, selected, onSelect, description
     blips(points, blip, (p, i) => [xs[i], plot.y(p.value)]));
 }
 
-/** Yellow above the line and coral below it. */
+/** Above the line for up, and below it for down. */
 export function barChart(width, points, format, selected, onSelect, description) {
   const values = points.map((p) => p.value);
   const plot = plotFor(width, niceTicks(Math.min(...values), Math.max(...values)), format);

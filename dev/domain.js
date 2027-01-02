@@ -99,6 +99,10 @@ export function exactOdds(odds) {
   return back && back.num * odds.den === odds.num * back.den ? oddsText(odds) : `${odds.num}/${odds.den}`;
 }
 
+/** Day or night mode, as in domain/Look.kt. Night is how the app looked before there was a choice. */
+export const LOOKS = { DAY: 'Day', NIGHT: 'Night', AUTO: 'Auto' };
+export const LOOK = { title: 'Day and night', detail: "Auto follows your phone's own light or dark setting." };
+
 /** How prices are shown. They can be typed either way whichever is chosen. */
 export const ODDS_FORMATS = { DECIMAL: 'Decimal (4.00)', FRACTION: 'Fractions (3/1)' };
 
@@ -1099,3 +1103,39 @@ export function guideNeed(odds) {
   const gap = rate - wins / of;
   return say(Math.abs(gap) <= 0.005 ? '' : gap > 0 ? 'just over ' : 'just under ', wins, of);
 }
+
+// ---- The top bar, and the cards that go with it. As in domain/HeaderBar.kt. ----
+
+/** The page's name, then the profit for the week, the month and all time. Only the name until a bet has a result. */
+export function titleViews(name, bets, today) {
+  const settled = bets.filter(isSettled);
+  if (!settled.length) return [{ label: '', value: name }];
+  const since = (day) => formatMoney(sum(settled.filter((b) => b.date >= day), profit), true);
+  return [{ label: '', value: name }, { label: 'This week', value: since(periodStart('WEEK', today)) }, { label: 'This month', value: since(periodStart('MONTH', today)) }, { label: 'All time', value: since('') }];
+}
+
+/** The lines of the slip that pulls down from the bar. */
+export function monthSlip(bets, limit, today) {
+  const month = bets.filter((b) => b.date.slice(0, 7) === today.slice(0, 7));
+  return [
+    { label: `Bets in ${monthName(today)}`, value: String(month.length) },
+    { label: 'Won', value: `${month.filter((b) => statusOf(b) === 'WON').length} of ${month.filter(isDecided).length}` },
+    { label: 'Staked', value: formatMoney(sum(month, (b) => b.stakePence)) },
+    { label: 'Profit', value: formatMoney(sum(month, profit), true) },
+    ...(limit ? [{ label: 'Left of your limit', value: formatMoney(Math.max(0, limit.pence - limitUsed(limit, bets, today))) }] : []),
+  ];
+}
+
+export const RECENT = { title: 'Last five', note: 'Newest on the right. Tap one to see the bet.' };
+/** The last few results, oldest first. */
+export const recentForm = (bets) => bets.filter(isSettled).sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1)).slice(-5);
+
+/** What the ring on the monthly limit card shows. */
+export function limitMeaning(kind, today) {
+  const full = `It's full again on 1 ${monthName(addDays(`${today.slice(0, 7)}-01`, 31))}.`;
+  return kind === 'STAKED' ? `The ring is how much of your limit is left to stake. Each bet takes some away, won or lost. ${full}`
+    : `The ring is how much you can still lose before your limit. Losses take some away and wins put it back. ${full}`;
+}
+
+/** Covers every amount of money, along with whether it's up or down. */
+export const hideMoney = (text) => text.replace(/[+-]?\u2060?£[\d,]+(\.\d+)?/g, '£••');

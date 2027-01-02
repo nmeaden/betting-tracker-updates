@@ -1,5 +1,5 @@
 // Saving on this device, and backups that the Android app can also read. The format is in data/Backup.kt.
-import { RESULTS, STATUSES, betOddsText, isDate, isSettled, oddsText, plainMoney, profit, returned, statusOf } from './domain.js';
+import { LOOKS, ODDS_FORMATS, RESULTS, STATUSES, betOddsText, isDate, isSettled, oddsText, plainMoney, plural, profit, returned, statusOf } from './domain.js';
 
 const APP = 'betting-tracker';
 const VERSION = 2;
@@ -40,7 +40,42 @@ function readBet(bet, id) {
   };
 }
 
-export function fromBackup(json) {
+const optional = (value) => (value == null ? null : whole(value));
+const day = (value) => {
+  if (!isDate(value)) throw new BackupError('That backup has a damaged date in it.');
+  return value;
+};
+
+/** The same fields for reading and writing, so nothing is kept that the Android app couldn't read. */
+function readGoal(goal) {
+  const read = {
+    pence: whole(goal.pence), stakePence: whole(goal.stakePence), folds: optional(goal.folds), lowWinPence: optional(goal.lowWinPence), highWinPence: optional(goal.highWinPence),
+    since: day(goal.since), isPaused: goal.isPaused === true, start: goal.start == null ? null : day(goal.start), startOffset: whole(goal.startOffset ?? 0), milestonePence: optional(goal.milestonePence),
+    hits: (goal.hits ?? []).map((x) => ({ pence: whole(x.pence), date: day(x.date), isMoved: x.isMoved === true })),
+    seenLevel: whole(goal.seenLevel ?? 0), seenReached: goal.seenReached === true,
+  };
+  const amounts = [read.pence, read.stakePence, read.lowWinPence, read.highWinPence, read.milestonePence, ...read.hits.map((x) => x.pence)];
+  if (amounts.some((x) => x !== null && x <= 0) || ![1, 2, 3, null].includes(read.folds)) throw new BackupError('That backup has a damaged goal in it.');
+  return read;
+}
+
+function readLimit({ pence, kind }) {
+  if (!(whole(pence) > 0) || !['STAKED', 'LOST'].includes(kind)) throw new BackupError('That backup has a damaged monthly limit in it.');
+  return { pence, kind };
+}
+
+/** What the person has set up, by the names in this device's settings. Only what this app has: the Android app's other choices are left out. */
+function readSettings(file) {
+  const read = { goal: file.goal ? readGoal(file.goal) : null, limit: file.limit ? readLimit(file.limit) : null };
+  if (Object.hasOwn(ODDS_FORMATS, file.oddsFormat ?? '')) read.oddsFormat = file.oddsFormat;
+  if (Object.hasOwn(LOOKS, file.look ?? '')) read.look = file.look;
+  if (typeof file.hideMoney === 'boolean') read.hideMoney = file.hideMoney;
+  if (typeof file.showWinnings === 'boolean') read.headline = file.showWinnings ? 'WINNINGS' : 'PROFIT';
+  return read;
+}
+
+/** Everything in a backup. `settings` is null in files from before 0.8.27, which had only bets. The photos stay in the file, because this app doesn't keep any. */
+export function readBackup(json) {
   let file;
   try {
     file = JSON.parse(json);
@@ -49,10 +84,18 @@ export function fromBackup(json) {
   }
   if (file?.app !== APP || !Number.isInteger(file.version) || !Array.isArray(file.bets)) throw new BackupError("That file isn't a Betting Tracker backup.");
   if (file.version > VERSION) throw new BackupError('That backup is from a newer version of the app.');
-  return file.bets.map((bet, i) => readBet(bet, i + 1));
+  return { bets: file.bets.map((bet, i) => readBet(bet, i + 1)), settings: file.settings ? readSettings(file.settings) : null, photoCount: Number.isInteger(file.photoCount) ? file.photoCount : 0 };
 }
 
-export const toBackup = (bets) => JSON.stringify({ app: APP, version: VERSION, bets: bets.map(({ id, ...bet }) => bet) }, null, 2);
+export const fromBackup = (json) => readBackup(json).bets;
+
+/** `settings` are this device's, and go in when someone saves a backup. */
+export const toBackup = (bets, settings) => JSON.stringify({
+  app: APP, version: VERSION, bets: bets.map(({ id, ...bet }) => bet),
+  settings: settings && {
+    goal: settings.goal ? readGoal(settings.goal) : null, limit: settings.limit ?? null, oddsFormat: settings.oddsFormat ?? 'DECIMAL', showWinnings: settings.headline === 'WINNINGS', look: settings.look ?? 'NIGHT', hideMoney: settings.hideMoney === true,
+  },
+}, null, 2);
 
 /** Quotes the value, and stops a spreadsheet from running text that starts like a formula. */
 function cell(value) {
@@ -76,6 +119,18 @@ export function toCsv(bets) {
     });
   }
   return `${rows.join('\r\n')}\r\n`;
+}
+
+/** What restoring does to what is on this device now. */
+export function restoreWarning({ bets, settings, photoCount }, now) {
+  const lost = settings ? [now.settings.goal && !settings.goal && 'long-term goal', now.settings.limit && !settings.limit && 'monthly limit'].filter(Boolean) : [];
+  return [
+    `The backup has ${plural(bets.length, 'bet')}.`,
+    settings ? `It will replace the ${plural(now.bets.length, 'bet')}, goal, monthly limit and settings on this device, and that can't be undone.`
+      : `It will replace the ${plural(now.bets.length, 'bet')} on this device, and that can't be undone. It's an older file, so your goal and settings stay as they are.`,
+    lost.length && `It has no ${lost.join(' or ')}, so yours will be removed.`,
+    photoCount && "Its slip photos won't show here, because only the Android app keeps them.",
+  ].filter(Boolean).join(' ');
 }
 
 const newestFirst = (a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1);
@@ -102,8 +157,15 @@ export class Store {
   }
 
   /** Backup files list the newest bet first, as the Android app does. */
-  restore(bets) {
-    this.replaceAll([...bets].reverse().map((bet, i) => ({ ...bet, id: i + 1 })));
+  restore({ bets, settings }) {
+    const before = this.settings;
+    if (settings) this.keep({ ...before, ...settings });
+    try {
+      this.replaceAll([...bets].reverse().map((bet, i) => ({ ...bet, id: i + 1 })));
+    } catch (error) {
+      if (settings) this.keep(before);
+      throw error;
+    }
   }
 
   /** Adds a bet without an id, or changes the one that has it. */
@@ -117,7 +179,10 @@ export class Store {
   }
 
   set(name, value) {
-    const settings = { ...this.settings, [name]: value };
+    this.keep({ ...this.settings, [name]: value });
+  }
+
+  keep(settings) {
     this.storage.setItem('dev-bets.settings', JSON.stringify(settings));
     this.settings = settings;
   }

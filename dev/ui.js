@@ -1,10 +1,25 @@
 // Small helpers for building the page. Text always goes in as text, never as HTML, so nothing typed or restored can run.
-import { RESULTS } from './domain.js';
+import { RESULTS, hideMoney } from './domain.js';
+
+let isCovered = false;
+/** Covers amounts of money in everything drawn from now on, until it's switched off. */
+export const coverMoney = (on) => { isCovered = on; };
+/** What `make` returns, drawn with its amounts on show. */
+export function uncovered(make) {
+  const before = isCovered;
+  isCovered = false;
+  try {
+    return make();
+  } finally {
+    isCovered = before;
+  }
+}
+const cover = (text) => (isCovered && typeof text === 'string' ? hideMoney(text) : text);
 
 export function add(element, child) {
   if (child == null || child === false) return;
   if (Array.isArray(child)) child.forEach((c) => add(element, c));
-  else element.append(child);
+  else element.append(cover(child));
 }
 
 const SVG_TAGS = new Set(['svg', 'path', 'line', 'circle', 'text', 'g']);
@@ -16,7 +31,7 @@ export function h(tag, props = {}, ...children) {
     if (value == null || value === false) continue;
     if (name.startsWith('on')) element.addEventListener(name.slice(2), value);
     else if (!isSvg && (name === 'value' || name === 'checked')) element[name] = value;
-    else element.setAttribute(name, value === true ? '' : value);
+    else element.setAttribute(name, value === true ? '' : name === 'aria-label' ? cover(value) : value);
   }
   add(element, children);
   return element;
@@ -30,6 +45,8 @@ const ICONS = {
   guide: 'M7.5,11C9.43,11 11,9.43 11,7.5S9.43,4 7.5,4S4,5.57 4,7.5S5.57,11 7.5,11zM7.5,6C8.33,6 9,6.67 9,7.5S8.33,9 7.5,9S6,8.33 6,7.5S6.67,6 7.5,6zM4,18.58L18.59,4l1.41,1.41L5.42,20zM16.5,13c-1.93,0 -3.5,1.57 -3.5,3.5s1.57,3.5 3.5,3.5s3.5,-1.57 3.5,-3.5S18.43,13 16.5,13zM16.5,18c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5S17.33,18 16.5,18z',
   back: 'M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z',
   filter: 'M10,18h4v-2h-4v2zM3,6v2h18V6H3zM6,13h12v-2H6v2z',
+  eye: 'M12,4.5C7,4.5 2.73,7.61 1,12c1.73,4.39 6,7.5 11,7.5s9.27,-3.11 11,-7.5c-1.73,-4.39 -6,-7.5 -11,-7.5zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z',
+  eyeOff: 'M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75 -1.73,-4.39 -6,-7.5 -11,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7zM2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27zM7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2zM11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z',
   delete: 'M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z',
 };
 export const icon = (name) => h('svg', { viewBox: '0 0 24 24', width: 24, height: 24, fill: 'currentColor', 'aria-hidden': 'true' }, h('path', { d: ICONS[name] }));

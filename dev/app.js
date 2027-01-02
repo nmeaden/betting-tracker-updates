@@ -1,15 +1,17 @@
 import {
-  ABOUT, FIRST_SLIP, FOLDS, FRACTION_BANDS, GOAL, NO_FILTER, ODDS_BANDS, ODDS_FORMATS, ODDS_GUIDE, PICK_FILLED_IN, PRESETS, PROJECTION_MINIMUM, RESULTS, ROUGH_ODDS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
+  RECENT, limitMeaning, monthSlip, recentForm, titleViews,
+  ABOUT, FIRST_SLIP, FOLDS, FRACTION_BANDS, GOAL, LOOK, LOOKS, NO_FILTER, ODDS_BANDS, ODDS_FORMATS, ODDS_GUIDE, PICK_FILLED_IN, PRESETS, PROJECTION_MINIMUM, RESULTS, ROUGH_ODDS, STATUSES, activeFilters, addDays, aheadLines, applyFilter, breakEvenRate, chanceText, dayAndMonth, figureMeanings, formatDate, formatMoney,
   goalCheck, goalForecast, goalHeadline, goalLines, goalNote, goalRange, goalTakes, inTen, monthYear, MOST_MILESTONES, STOP_LEVEL, goalHistory, goalMilestones, goalProgress, goalReached, lossLevel, lossWords, moveGoal, nextGoal, reachedWords, startAgain, startNow, outsideNote, outsideRules, perPound, rulesReport, shortMoney, yearAhead,
   guideNeed, instincts, isDecided, isPickLogged, isSettled, legGroups, legStrikeRates, limitUsed, losingRuns, paceNote, matchesLeg, moneyLine, monthAndYear, monthName, nextPick, parseMoney, parseOdds,
   percent, pickKey, pickOdds, pickOneIn, plainMoney, plural, profit, profitByPeriod, project, readPicks, returnPence, runLines, runningProfit, showOdds, situation, statusOf,
   strikeRateTrend, summarise, todayHere, weekReport, winningsLines, writeReport,
 } from './domain.js';
+import { makeHeader } from './header.js';
 import { barChart, fanChart, legBars, lineChart, miniBars, miniFan, miniLine, outcomeChart, resultStrip, rulesStrip } from './charts.js';
-import { BackupError, Store, fromBackup, toBackup, toCsv } from './store.js';
+import { BackupError, Store, readBackup, restoreWarning, toBackup, toCsv } from './store.js';
 import { draftFromBet, draftFromPick, draftShowing, draftWithSlip, drawForm, newDraft, oddsKeyboard, slipNote } from './form.js';
 import { ReaderError, readPhotos } from './photo.js';
-import { add, button, chips, confirm, dot, empty, field, h, heading, icon, panel, pointAt, resultPicker, row, small, spread, stepNote, toast } from './ui.js';
+import { add, button, chips, confirm, coverMoney, uncovered, dot, empty, field, h, heading, icon, panel, pointAt, resultPicker, row, small, spread, stepNote, toast } from './ui.js';
 
 const PICKS = 'https://raw.githubusercontent.com/nmeaden/betting-tracker-updates/main/picks.json';
 const USUAL_STAKE = 500;
@@ -24,7 +26,7 @@ let today = todayHere();
 let installPrompt = null;
 /** What is on top of the tabs: null, 'settings', 'about', 'goal', 'goal-rules', one part of the Report, a slip being read, or a bet being typed in. */
 let page = null;
-const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, figure: null, openResults: new Set(), showReasons: false, guideOdds: '' };
+const ui = { tab: 'overview', filter: NO_FILTER, chart: 'RUNNING', period: 'WEEK', window: '10', grouping: 'SPORT', asTable: false, selected: null, horizon: '30', ahead: null, outcome: null, figure: null, form: null, openResults: new Set(), showReasons: false, guideOdds: '' };
 
 /** Decimal or fractional odds, as chosen in the settings. */
 const format = () => store.settings.oddsFormat ?? 'DECIMAL';
@@ -123,9 +125,8 @@ function restore() {
   const input = h('input', { type: 'file', accept: '.json,application/json,text/plain' });
   input.addEventListener('change', async () => {
     try {
-      const bets = fromBackup(await input.files[0].text());
-      const replaced = store.bets.length ? `This replaces the ${plural(store.bets.length, 'bet')} on this device with the ${plural(bets.length, 'bet')} in the backup.` : `The backup has ${plural(bets.length, 'bet')} in it.`;
-      if (await confirm('Restore this backup?', replaced, 'Restore') && change(() => store.restore(bets), `${plural(bets.length, 'bet')} restored`)) draw();
+      const backup = readBackup(await input.files[0].text());
+      if (await confirm('Restore this backup?', restoreWarning(backup, store), 'Restore') && change(() => store.restore(backup), backup.settings ? 'Backup restored' : `${plural(backup.bets.length, 'bet')} restored`)) { showLook(); draw(); }
     } catch (error) {
       toast(error instanceof BackupError ? error.message : "That file couldn't be read.");
     }
@@ -298,10 +299,29 @@ function limitCard() {
   if (!limit) return null;
   const used = limitUsed(limit, store.bets, today);
   const left = limit.pence - used;
+  const share = Math.max(0, Math.min(1, left / limit.pence));
+  const ring = (kind, part) => part > 0 && h('circle', { class: kind, cx: 38, cy: 38, r: 33.5, pathLength: 100, 'stroke-dasharray': `${part * 100} 100` });
   return panel(
-    heading(left > 0 ? `${formatMoney(left)} left for ${monthName(today)}` : `You've reached your limit for ${monthName(today)}`),
-    h('div', { class: `track${left > 0 ? '' : ' over'}` }, h('div', { style: `width:${Math.min(100, (100 * used) / limit.pence)}%` })),
-    small(`${formatMoney(used)} ${limit.kind === 'STAKED' ? 'staked' : 'lost'} of your ${formatMoney(limit.pence)} limit.${left > 0 ? '' : ' Picks are hidden until next month.'}`));
+    h('div', { class: 'limit' },
+      // Rounded up, so a little left never looks like none.
+      h('div', { class: `ring${left > 0 ? '' : ' over'}` }, h('svg', { viewBox: '0 0 76 76', width: 76, height: 76, 'aria-hidden': 'true' }, ring('grid', 1), ring('left', share)), h('b', {}, `${Math.ceil(share * 100)}%`)),
+      h('div', {}, heading(left > 0 ? `${formatMoney(left)} left for ${monthName(today)}` : `You've reached your limit for ${monthName(today)}`),
+        small(`${formatMoney(used)} ${limit.kind === 'STAKED' ? 'staked' : 'lost'} of your ${formatMoney(limit.pence)} limit.${left > 0 ? '' : ' Picks are hidden until next month.'}`))),
+    small(limitMeaning(limit.kind, today)));
+}
+
+/** The last five results as tiles. Tapping one shows the bet underneath. */
+function formCard() {
+  const form = recentForm(store.bets);
+  const bet = form.find((b) => b.id === ui.form);
+  return form.length > 0 && panel(
+    h('div', { class: 'form-row' }, heading(RECENT.title), h('div', { class: 'form-tiles', role: 'group', 'aria-label': RECENT.title }, form.map((b) => {
+      const status = statusOf(b);
+      return h('button', { type: 'button', class: `form-tile ${status.toLowerCase()}`, 'data-key': `form:${b.id}`, 'aria-label': `${STATUSES[status]}, ${formatDate(b.date, today)}`, 'aria-expanded': String(b.id === ui.form), onclick: () => set({ form: b.id === ui.form ? null : b.id }) },
+        h('span', {}, STATUSES[status][0]));
+    }))),
+    bet ? [h('hr'), spread(h('strong', {}, `${formatDate(bet.date, today)}: ${formatMoney(profit(bet), true)}`), button('Edit bet', () => openBet(bet), { kind: 'text' })),
+      bet.legs.map((l) => h('div', { class: 'leg' }, h('div', {}, l.selection), dot(l.result, RESULTS[l.result])))] : small(RECENT.note));
 }
 
 const CHARTS = { RUNNING: 'Running profit', PERIOD: 'Profit by period', STRIKE: 'Strike rate', LEGS: 'Leg results' };
@@ -389,7 +409,7 @@ function overview() {
   const top = [
     waiting[0] && settleCard(waiting[0], true),
     waiting.length > 1 && button(`${plural(waiting.length - 1, 'bet')} more waiting`, () => showTab('bets')),
-    pickCard(), limitCard(),
+    uncovered(pickCard), limitCard(),
   ];
   if (!bets.some(isSettled)) return [installCard(), goalInvite(), goalCard(), top, panel(empty('Nothing to chart yet', 'Your numbers start once a bet has a result.'), !bets.length && button(FIRST_SLIP.show, () => setGuiding(true))), aboutLink()];
   const shown = applyFilter(ui.filter, bets, today);
@@ -406,7 +426,7 @@ function overview() {
     h('header', { class: 'headline' }, chips('Headline', { PROFIT: 'Total profit', WINNINGS: 'Total winnings' }, (v) => (v === 'WINNINGS') === winnings, (v) => { if (change(() => store.set('headline', v))) draw(); }, { oneRow: true }),
       h('div', { class: 'hero' }, winnings ? formatMoney(s.returnedPence) : formatMoney(s.profitPence, true)),
       h('p', { class: 'muted lines' }, winnings ? winningsLines(shown).join('\n') : `${formatMoney(s.stakedPence)} staked on ${plural(s.settled, 'bet')}`)),
-    installCard(), goalCard(), top, filterBar(shown.length),
+    installCard(), goalCard(), formCard(), top, filterBar(shown.length),
     h('div', { class: 'tiles' }, figure(0, 'Strike rate', percent(s.strikeRate), `${s.won} of ${s.won + s.lost} won`), figure(1, 'Break even', percent(breakEven), 'at your odds'), figure(2, 'Return', percent(s.returnOnStake), 'on stake'),
       ui.figure != null && h('p', { class: 'panel meaning', role: 'status' }, meanings[ui.figure])),
     chips('Chart', CHARTS, (v) => v === ui.chart, (chart) => set({ chart }), { oneRow: true }),
@@ -437,7 +457,7 @@ const keys = (...items) => h('div', { class: 'keys' }, items.map(([kind, text]) 
 /** One block per bet, with what the colours and direction mean. */
 const strip = (results, label) => [keys(['up', 'Won'], ['down', 'Lost']), resultStrip(chartWidth(), results, label)];
 
-/** A bar with a white line for what was expected. */
+/** A bar with a line for what was expected. */
 const markedBar = (name, value, rate, expected) => h('div', {}, spread(h('strong', {}, name), h('strong', {}, value)),
   h('div', { class: 'track marked' }, h('div', { style: `width:${rate * 100}%` }), h('i', { style: `left:${expected * 100}%` })));
 const markedKeys = () => keys(['up', 'Won'], ['mark', 'Normal for the odds']);
@@ -849,16 +869,20 @@ function settings() {
   const formats = h('div');
   const drawFormats = () => formats.replaceChildren(chips('How odds are shown', ODDS_FORMATS, (v) => v === format(), (v) => { change(() => store.set('oddsFormat', v)); drawFormats(); }, { oneRow: true }));
   drawFormats();
+  const looks = h('div');
+  const drawLooks = () => looks.replaceChildren(chips(LOOK.title, LOOKS, (v) => v === (store.settings.look ?? 'NIGHT'), (v) => { change(() => store.set('look', v)); showLook(); drawLooks(); }, { oneRow: true }));
+  drawLooks();
   const has = store.bets.length > 0;
   return [
+    panel(heading(LOOK.title), looks, small(LOOK.detail)),
     panel(heading('Monthly limit'), small('The Overview shows how much you have left. Picks are hidden once you reach it. Leave it empty for no limit.'), field('Limit', amount, '£'), kinds),
     panel(heading('Odds'), small('You can type odds in either way.'), formats),
     panel(heading('Your bets'),
-      h('p', {}, 'Your bets are saved only on this device. Removing the app or clearing the browser\'s data deletes them, so save a backup now and then.'),
-      button('Save a backup', () => saveFile(`betting-tracker-${today}.json`, 'application/json', toBackup(store.bets)), { disabled: !has }),
+      h('p', {}, 'Your bets, goal and settings are saved only on this device. Removing the app or clearing the browser\'s data deletes them, so save a backup now and then.'),
+      button('Save a backup', () => saveFile(`betting-tracker-${today}.json`, 'application/json', toBackup(store.bets, store.settings)), { disabled: !has && !store.settings.goal && !limit }),
       button('Restore a backup', restore),
       button('Export to spreadsheet', () => saveFile(`betting-tracker-${today}.csv`, 'text/csv', toCsv(store.bets)), { disabled: !has }),
-      small('A backup from the Android app works here too, and the other way round.')),
+      small('A backup from the Android app works here too, and the other way round. Slip photos only come back in the Android app.')),
     shareButton(),
     aboutLink(),
   ];
@@ -905,7 +929,7 @@ function guide() {
   const g = ODDS_GUIDE;
   const scaleRow = (odds) => {
     const need = guideNeed(odds);
-    // The lighter green fills as much of the row as the bet has to win.
+    // The band of green fills as much of the row as the bet has to win.
     return h('div', { class: 'scale-row', style: `--need:${need.rate * 100}%` }, h('b', {}, showOdds(odds, format())), h('span', {}, `has to win ${need.short}`));
   };
   return [
@@ -977,8 +1001,17 @@ function draw() {
   checkGoal();
 }
 
+/** Made once, because redrawing it would stop the ball or the slip halfway. */
+let header;
+/** Pages for typing amounts show them, because nobody can fill in what they can't see. */
+const COVERED_PAGES = ['goal'];
+
 function drawPage() {
   today = todayHere();
+  header ??= makeHeader({ onHide: (on) => { if (change(() => store.set('hideMoney', on))) draw(); }, onMenu: () => open('settings') });
+  const isHidden = store.settings.hideMoney === true;
+  coverMoney(isHidden && (page ? COVERED_PAGES.includes(page) || Boolean(page.view) : ui.tab !== 'guide'));
+  if (page) header.placed(false);
   if (page) {
     const { draft, note, wasLookedAt } = page;
     const part = page.view && reportPage(page.view);
@@ -1004,13 +1037,15 @@ function drawPage() {
     return;
   }
   const [title, , body] = TABS[ui.tab];
+  header.update({ views: ui.tab === 'overview' ? titleViews(title, store.bets, today) : [{ label: '', value: ui.tab === 'guide' ? ODDS_GUIDE.title : title }], lines: monthSlip(store.bets, store.settings.limit, today), isHidden });
   const focused = document.activeElement?.dataset?.key;
   const scrolls = [...app.querySelectorAll('[data-scroll]')].map((e) => [e.dataset.scroll, e.scrollLeft]);
   app.replaceChildren(
-    h('div', { class: 'bar' }, h('h1', {}, ui.tab === 'guide' ? ODDS_GUIDE.title : title), iconButton('more', 'Settings, backup and more', () => open('settings'))),
+    header.element,
     h('main', { class: 'stack' }, body()),
     h('nav', {}, Object.entries(TABS).map(([tab, [label, name]]) =>
       h('button', { type: 'button', 'data-key': `tab:${tab}`, 'aria-current': tab === ui.tab ? 'page' : null, onclick: () => showTab(tab) }, h('span', {}, icon(name)), label))));
+  header.placed(true);
   for (const [name, left] of scrolls) {
     const element = app.querySelector(`[data-scroll="${name}"]`);
     if (element) element.scrollLeft = left;
@@ -1071,7 +1106,7 @@ function start() {
   addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installPrompt = event; refresh(); });
   addEventListener('appinstalled', refresh);
   // Another tab changed the bets. Without this, saving here would undo that.
-  addEventListener('storage', () => { store.load(); refresh(); });
+  addEventListener('storage', () => { store.load(); showLook(); refresh(); });
   let width = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; refresh(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (todayHere() !== today) refresh(); fetchPicks(); } });
